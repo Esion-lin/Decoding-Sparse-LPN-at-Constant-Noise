@@ -1,0 +1,573 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,mathtools,microtype,booktabs,tabularx,array,enumitem,needspace}
+\usepackage[a4paper,top=23mm,bottom=23mm,left=27mm,right=27mm]{geometry}
+\usepackage{xcolor}
+\definecolor{ink}{HTML}{20445B}
+\usepackage[colorlinks=true,allcolors=ink,bookmarksnumbered=true]{hyperref}
+\usepackage{fancyhdr}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Decoding sparse LPN at constant noise}\fancyfoot[C]{\thepage}
+\setlength{\headheight}{14pt}\setlength{\parindent}{1.15em}
+\setlist[enumerate]{leftmargin=1.9em,itemsep=2pt,topsep=3pt}
+\raggedbottom\setcounter{tocdepth}{1}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\newcommand{\F}{\mathbb F_2}\newcommand{\E}{\mathbb E}
+\newcommand{\wt}{\operatorname{wt}}\newcommand{\rk}{\operatorname{rank}}
+\newcommand{\supp}{\operatorname{supp}}\newcommand{\poly}{\operatorname{poly}}
+\newcommand{\polylog}{\operatorname{polylog}}
+\DeclareMathOperator{\Bin}{Bin}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\algline}[1]{\par\medskip\noindent\textbf{#1}\par\nopagebreak\smallskip}
+\hypersetup{pdftitle={Decoding Sparse LPN at Constant Noise},pdfauthor={Tianpei Lu, Cong Wang, Bingsheng Zhang, Kui Ren},pdfsubject={Unconditional phase boundaries, exact distance profiles, and pair checks}}
+\newtheorem*{batchlemma}{Lemma (Simultaneous coverage by reserved batches)}
+\begin{document}
+\thispagestyle{plain}
+\begin{center}
+{\LARGE\bfseries Decoding Sparse LPN at Constant Noise\par}
+\vspace{10pt}
+Tianpei Lu$^{1}$ \quad Cong Wang$^{2}$ \quad Bingsheng Zhang$^{1}$  \quad Kui Ren$^{1}$\\[6pt]
+\normalsize $^{1}$The State Key Laboratory of Blockchain and Data Security, Zhejiang University\\
+\normalsize $^{2}$Department of Computer Science, City University of Hong Kong\\[4pt]
+\small \texttt{\{lutianpei, bingsheng, kuiren\}@zju.edu.cn}, \quad \texttt{congwang@cityu.edu.hk}
+\end{center}
+\begin{abstract}
+\noindent We map the algorithmic phase diagram of sparse learning parity with noise (LPN) around logarithmic row weight when each observation has exact row weight $k$ (without replacement) and the noise rate $\eta\in(0,1/2)$ is a fixed constant, separating unconditional bounds from consequences of OpenAI's Boolean tensor contraction bound (Theorem~D.1). Our unconditional results cover three regimes. First, with linear samples $m=\lceil Dn\rceil$ below channel capacity, exact maximum likelihood (ML) identifies every transmitted message up to global complementation at even $k$ whenever $\min(k,n-k)\gg\log n$, whereas under the further restriction $\log n\ll k\le(\log n)^{O(1)}$, steepest single-bit descent cleans any feasible word below the volume threshold in $O(nk)$ word operations. Second, with $M=\lceil n^{1+\varepsilon}\rceil$ observations, anchored overlapping coordinate blocks with symmetrized batched ML run in \emph{polynomial space} on exact weight-$k$ rows (without replacement) and extend support restriction from low noise to arbitrary constant noise: they recover the secret unconditionally in time $2^{O(n\,2^{-\Omega_\varepsilon((\log n)^{1-s})})}$ for $k=\lceil(\log n)^s\rceil$ ($0<s<1$), in time $2^{O(n/\sqrt{\log n})}$ throughout $1\ll k\le(2\varepsilon-\delta)\log n/\log\log n$ (improving on the space and on the threshold constant implied by the reported $n^{O(\ell)}$ upper bound of Sum-of-Squares/SDP decoders), and in subexponential time $2^{o(n)}$ throughout $1\ll k=o(\log n)$. Third, our results beyond the support-restriction wall at $k=\lceil(\log_2 n)^2\rceil$ pin down the exact shortest pair-check length \emph{simultaneously} for all $\binom n2$ coordinate pairs through the additive denominator constant $\ell_{ij}=n/(\varepsilon\log n+\log\log n+\log(\mathrm e\varepsilon)+o(1))$---controlling the overlap dependence across candidate row subsets uniformly across all targets---pair this with an explicit unconditional length--time tradeoff on a single reused noisy reservoir via history-only prefix smoothing, and give a sufficient condition for $2^{O(n/\sqrt{\log n})}$-time recovery via a reduction to average-case $r$-list XOR search at critical density $N=2^{d'/r}$ (uniform in growing $r$), which we prove equivalent to a one-bit challenge distinguisher.
+
+In the post-ETH regime assuming Theorem~D.1, we reduce the complete integer distance profile of an arbitrary $m$-by-$n$ binary matrix ($m=O(n)$, $E$ ones) to Boolean tensor contraction in polynomial space and deterministic time $2^{O(n\min\{1,\log(2+E/n)/\sqrt{\log n}\})}\poly(n)$, uniform in $E/n$. This stays subexponential $2^{o(n)}$ all the way to $E/n=2^{o(\sqrt{\log n})}$ at linear sample size, and pushes the polynomial-sample $2^{O(n/\sqrt{\log n})}$ threshold to $k\le c_\varepsilon\log n/\log\log\log n$. Closing the remaining $\log\log n$ gap at $k=\lceil(\log n)^2\rceil$ with linear or polynomial samples remains open.
+\end{abstract}
+
+\section{Introduction}
+Sparse learning parity with noise (LPN) sits at the boundary between structured cryptography and unstructured random linear decoding. A receiver observes the noisy parity of a different $k$-subset of $n$ message bits in each row at a fixed constant noise rate $\eta\in(0,1/2)$. As the row weight $k$ and the number of observations $M$ vary, the problem passes through three distinct regimes: linearly many rows where we analyze global decoding, polynomial samples where rows supported inside a smaller coordinate block can be isolated directly, and higher row weights where such local rows vanish and low-weight equations must instead be synthesized by adding observations. Recent Boolean tensor contraction bounds (Theorem~D.1 of OpenAI~\cite{oai}) raise a sharp question: across these three regimes, how much of sparse LPN collapses \emph{unconditionally}, how much further does D.1 push the subexponential frontier, and where does the remaining barrier lie?
+
+Throughout, $\log=\log_2$, $\ln$ is the natural logarithm, and $a\ll b$ (equivalently $b\gg a$) means $a/b\to0$. A fixed secret $x\in\F^n$ produces labels $y=Ax+e$ with independent $e_i\sim\mathrm{Ber}(\eta)$, $0<\eta<1/2$, independently of $A$. In the random ensemble the rows are independent uniform $k$-subsets of $[n]$; the secret itself can be arbitrary. Write $[x]=\{x\}$ for odd $k$ and $[x]=\{x,x+\one\}$ for even $k$. The latter pair has exactly the same observation law. We use $m=\lceil Dn\rceil$ for a linear sample and $M$ for a larger reservoir. Let $W=n/\sqrt{\log n}$ and let $h_2$ denote binary entropy.
+
+\paragraph{Main contributions.}
+Table~\ref{tab:rates} summarizes the resulting phase diagram, separating unconditional bounds from consequences of Theorem~D.1, and Table~\ref{tab:sota} compares our near-logarithmic-$k$ bounds directly against prior state of the art. Our contributions fall into four parts:
+\begin{enumerate}
+\item \emph{Exact simultaneous pair-check thresholds, shared-noise reservoir decoding, and the $r$-XOR boundary (Section~\ref{sec:pair}).} Beyond the support-restriction wall at $k=\lceil(\log n)^2\rceil$ and $M=\lceil n^{1+\varepsilon}\rceil$, let $\ell_{ij}$ be the minimum number of rows summing to $\boldsymbol e_i+\boldsymbol e_j$. Theorem~\ref{th:constant}, pins down $\ell_{ij}$ \emph{simultaneously} for all $\binom n2$ pairs through the additive constant in the denominator:
+\[
+ \max_{i<j}\left|\frac{n}{\ell_{ij}}-\varepsilon\log n-\log\log n-\log(\mathrm e\varepsilon)\right|
+ \ \xrightarrow{\Pr}\ 0 ,
+\]
+where $\mathrm e$ is Euler's number. While a first-moment count suggests the $\log(\mathrm e\varepsilon)$ term, the substantive difficulty is proving the upper bound uniformly over all $\binom n2$ targets despite heavy overlap dependence among candidate row subsets (handled via Suen's inequality for $\varepsilon>1$ and sphere-mixing reserved batches for $0<\varepsilon\le1$); Corollary~\ref{cor:thin-pair} further reduces full search (with $2^{O(n/\log n)}=2^{o(W)}$ overhead) to a label-free singleton finder on thinned tables. Complementing this structural theorem with an explicit constructive decoder on a \emph{single reused noisy reservoir}, Algorithm~3 introduces history-only prefix smoothing in a public random basis (Theorem~\ref{th:trade}), controlling the conditional noise sign across overlapping checks and improving over pointwise-uniform leaf smoothing at length cap $W$ from $n/(\tfrac12 l_2+O(1))$ to $n/(\tfrac12 l_2+\log l_2-O(1))$ (and reaching $2^{n/(l_2-O(1))}$ at length $O(n/l_2)$). Finally, Proposition~\ref{prop:uniform} gives a sufficient condition for $2^{O(W)}$-time recovery at $k=\lceil(\log n)^2\rceil$: a critical-density $r$-list XOR solver running in $N^{O(1)}$ time with success probability $N^{-O(1)}$, with both exponents uniform in $r$; Section~\ref{sec:proof-test} (via Goldreich--Levin) proves a two-way search-to-decision equivalence between this $r$-list XOR search problem and a one-bit challenge distinguisher.
+\item \emph{Unconditional polynomial-space block decoding at constant noise (Section~\ref{sec:block}).} With $M=\lceil n^{1+\varepsilon}\rceil$ rows, a block of $b$ coordinates retains a fraction $\binom bk/\binom nk$ of the observations. At constant noise, individual local ML calls suffer both non-unique ties and per-block complement flips for even $k$. Algorithm~2 resolves both using a common anchor coordinate, randomized coordinate/mask symmetrization, and independent-batch majority voting (Theorem~\ref{th:pure-block}), using only \emph{polynomial space} in the input length on exact weight-$k$ rows (distinct coordinates without replacement). Without D.1, this yields recovery in time $2^{O(n\,2^{-\Omega_\varepsilon((\log n)^{1-s})})}=2^{o(W)}$ for $k=\lceil(\log n)^s\rceil$ ($0<s<1$), in time $2^{O(W)}$ explicitly up to $k\le(2\varepsilon-\delta)\log n/\log\log n$, and in subexponential time $2^{o(n)}$ throughout $1\ll k=o(\log n)$ (Corollary~\ref{cor:pure-scales}). We also prove that support restriction hits a hard sample-count wall at $k=\lceil(\log n)^2\rceil$ even under adaptive block selection.
+\item \emph{Post-ETH exact distance profiles up to super-polylogarithmic density (Section~\ref{sec:profile}).} Assuming Theorem~D.1, Theorem~\ref{th:main} deterministically computes the complete integer distance profile $F_{A,y}(z)$ of an \emph{arbitrary} $m\times n$ binary matrix ($m\le Dn$, $E$ ones, $d=E/n$) in polynomial space and time $2^{O_D(n\min\{1,\log(2+d)/\sqrt{\log n}\})}\poly_D(n)$, uniform in $d$ and robust to highly uneven row/column degrees. At linear sample size this stays subexponential $2^{o(n)}$ all the way to $d=2^{o(\sqrt{\log n})}$; combined with Algorithm~2 it lifts the polynomial-sample $2^{O(W)}$ threshold from $\log n/\log\log n$ to $c_\varepsilon\log n/\log\log\log n$ (Corollary~\ref{cor:pure-scales}).
+\item \emph{Capacity-approaching ML identifiability and steepest-descent cleanup (Section~\ref{sec:ml}).} Unconditionally, for independent weight-$k$ rows with $\min(k,n-k)\gg\log n$ and any rate strictly below binary symmetric channel capacity, Theorem~\ref{th:ml} proves that ML uniquely recovers $[x]$ with probability $1-n^{-\omega(1)}$. When $\log n\ll k\le(\log n)^{O(1)}$, Theorem~\ref{th:flip-basin} further shows that steepest single-bit descent recovers $[x]$ from every data-dependent seed within radius $(1/4-\epsilon)n\ln(k)/k$, and cleans every word within any fixed radius $Cn/k$---in particular every feasible word below the volume threshold (Proposition~\ref{prop:clean})---in $O(nk)$ word operations.
+\end{enumerate}
+
+\begin{table}[t]
+\centering\small
+\caption{Constant-noise sparse LPN recovery from the original random observations. Times omit polynomial factors in the input length. Write $l=\log n$, $l_2=\log l$, $l_3=\log l_2$, and $W=n/\sqrt{l}$.}\label{tab:rates}
+\renewcommand{\arraystretch}{1.26}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X l l l@{}}
+\toprule
+Observations & Row weight & $\log_2$ time & Space & Method / Assumption\\
+\midrule
+$\lceil n^{1+\varepsilon}\rceil$ & $k=\lceil l^s\rceil$, $0<s<1$ & $O(n\,2^{-\Omega_\varepsilon(l^{1-s})})$ & Poly & Local ML (unconditional)\\
+$\lceil n^{1+\varepsilon}\rceil$ & $1\ll k\le(2\varepsilon-\delta)l/l_2$ & $O(W)$ & Poly & Local ML (unconditional)\\
+$\lceil n^{1+\varepsilon}\rceil$ & $1\ll k=o(l)$ & $O(n\,2^{-\frac{\varepsilon l}{2(k-1)}})=o(n)$ & Poly & Local ML (unconditional)\\
+$\lceil n^{1+\varepsilon}\rceil$ & $k=\lceil l^2\rceil$ & $n/(l_2-O_{\varepsilon,\eta}(1))$ & $2^{n/(l_2-O(1))}$ & Pair checks (unconditional)\\
+\addlinespace[3pt]
+$\lceil Dn\rceil$ & $l\ll k\le 2^{o(\sqrt{l})}$ & $O_D(W\log(2+k))$ & Poly & Global ML (D.1)\\
+$\lceil n^{1+\varepsilon}\rceil$ & $1\ll k\le c_\varepsilon l/l_3$ & $O_\eta(W)$ & Poly & Local ML (D.1)\\
+Quasipolynomial & $k=\lceil l^2\rceil$ & $O_\eta(W)$ & Poly & Local ML (D.1)\\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}
+
+\parbox{\linewidth}{\footnotesize Top block: unconditional results independent of \cite{oai}. Bottom block: conditional on Theorem~D.1. In row five, $1/D<1-h_2(\eta)$; at fixed-power $k\le l^C$ this gives $O_{C,D}(W\log l)$, while remaining $o(n)$ up to $k=2^{o(\sqrt l)}$. Here $\varepsilon>0$, $0<\delta<2\varepsilon$, and $c_\varepsilon>0$ is sufficiently small. The last sample budget is explicit in Corollary~\ref{cor:pure-scales}. With polynomial samples one may always apply row five to a linear subset.}
+\end{table}
+
+\paragraph{Relation to prior work.}
+Four lines of work are directly relevant, and Table~\ref{tab:sota} compares the reported guarantees around $k\approx\log n$. First, for polynomial-sample sparse LPN, Chen, Shu, and Zhou~\cite{chen} introduced coordinate-support restriction in polynomial space for the \emph{low-noise} regime ($\eta\ll 1$), where noiseless Gaussian elimination succeeds on local blocks, whereas Basu, Hsieh, Lin, and Manohar~\cite[Theorem~6]{bhlm} give an unconditional constant-noise noisy $k$-XOR search algorithm via degree-$O(\ell)$ Sum-of-Squares SDPs in time and space $n^{O(\ell)}=2^{O(\ell l)}$ whenever $M\ge O(n)(n/\ell)^{k/2-1}\log n$ (in the random $k$-tuple model with replacement). Because SoS leverages the $n^{k/2}$ Kikuchi threshold, \cite{bhlm} achieves a larger constant ($2\varepsilon$ vs.\ $\varepsilon$) in the decay exponent at $k=\lceil l^s\rceil$ ($0<s<1$), but pays an extra $\log n$ factor in the runtime exponent $2^{O(\ell l)}$ as well as exponential space $n^{O(\ell)}$. As $k$ approaches $\log n$, translating the reported $n^{O(\ell)}=2^{O(\ell l)}$ upper bound of \cite{bhlm} yields $2^{O(W)}$ time only when $n/\ell\ge l^{3/2}$, i.e., $k\le\frac{4\varepsilon}{3}l/l_2$ (with $2^{O(W)}$ space), and guarantees $2^{o(n)}$ time only when $n/\ell\gg l$, i.e., $k\lesssim 2\varepsilon l/l_2$. (Because $n^{O(\ell)}$ is a reported upper bound rather than a lower bound---and counting exact monomials can differ substantially from $n^{O(\ell)}$ when $\ell$ approaches $n/\polylog n$---this comparison is against the guarantee implied by \cite{bhlm}'s stated bound, not an impossibility result for SoS.) By contrast, Theorem~\ref{th:pure-block} and Corollary~\ref{cor:pure-scales} run directly on exact weight-$k$ rows (without replacement) in \emph{polynomial space}, resolve constant-noise local ties and even-$k$ sign ambiguity via anchored batched ML, guarantee $2^{O(W)}$ unconditionally up to $k\le(2\varepsilon-\delta)l/l_2$, remain unconditionally subexponential $2^{o(n)}$ across all $1\ll k=o(l)$ (e.g., $2^{O(n/l_2)}$ for $1\ll k\le\frac{\varepsilon}{2}l/l_3$), and push $2^{O(W)}$ to $k\le c_\varepsilon l/l_3$ under D.1. Second, OpenAI's Appendix~D~\cite{oai} gives Theorem~D.1 and a subset-index encoding (Lemma~D.2) that, combined with a binary adder, reproduces the $O_C(Wl_2)$ exponent for fixed-power polylogarithmic row weight; Theorem~\ref{th:main} removes the fixed-power restriction via incidence balancing and modular pruning, yielding a uniform $E/n$-sensitive polynomial-space algorithm for arbitrary uneven matrices that stays subexponential up to $E/n=2^{o(\sqrt{l})}$. (Bhattacharjee~\cite{weighted} studies weight enumerators and ML decoding given sparse parity-check matrices, whereas here each supplied row maps message bits to an observed coordinate; sparse random generators and capacity for other ensembles were studied in \cite{capacity}.) Third, classical polynomial-sample LPN decoders at the $2^{O(n/l_2)}$ scale~\cite{lyu} and generalized birthday trees~\cite{wagner-gbp,ms} assume dense samples or independent list entries; Section~\ref{sec:pair} analyzes a \emph{single fixed sparse reservoir} with shared noise across overlapping checks, pins down the exact denominator constant $\log(\mathrm e\varepsilon)$ for all pairs simultaneously, and uses history-only prefix smoothing to beat pointwise-uniform leaf smoothing at fixed check length. Fourth, Proposition~\ref{prop:uniform} reduces $2^{O(W)}$-time sparse LPN recovery at $k=\lceil l^2\rceil$ to average-case $k$-XOR search at critical density~\cite{dkk}, accompanied by a Goldreich--Levin search-to-decision equivalence~\cite{gl} on the $r$-list XOR problem itself.
+
+\begin{table}[t]
+\centering\small
+\caption{Comparison with prior SOTA around logarithmic row weight at constant noise $\eta\in(0,1/2)$. Write $l=\log n$, $l_2=\log l$, $l_3=\log l_2$, $W=n/\sqrt{l}$.}\label{tab:sota}
+\renewcommand{\arraystretch}{1.26}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Regime ($k$, samples) & This work & Prior SOTA \& key differences\\
+\midrule
+$k=\lceil l^s\rceil$ ($0<s<1$), $M=n^{1+\varepsilon}$ & Uncond.\ $2^{O(n\,2^{-\Omega_\varepsilon(l^{1-s})})}$, \textbf{poly space}, exact weight-$k$ & \cite{bhlm}: $2^{O(nl\,2^{-\frac{2\varepsilon}{k-2}l})}$, exp.\ space $n^{O(\ell)}$, $k$-tuple w/ repl.; \cite{chen}: low noise $\eta\ll 1$ only\\
+$k=\Theta(l/l_2)$, $M=n^{1+\varepsilon}$ & Uncond.\ $2^{O(W)}$ up to $(2\varepsilon-\delta)l/l_2$, \textbf{poly space} & \cite{bhlm} ($n^{O(\ell)}$ upper bound): guarantees $2^{O(W)}$ up to $\frac{4\varepsilon}{3}l/l_2$, $2^{O(W)}$ space\\
+$l/l_2\ll k\ll l$, $M=n^{1+\varepsilon}$ & Uncond.\ $2^{o(n)}$ (\textbf{poly space}); under D.1: $2^{O_\eta(W)}$ up to $c_\varepsilon l/l_3$ & \cite{bhlm}'s $n^{O(\ell)}$ bound ceases to guarantee $2^{o(n)}$ past $2\varepsilon l/l_2$; \cite{lyu} assumes dense rows ($2^{O(n/l_2)}$ time/space)\\
+$l\ll k\le 2^{o(\sqrt{l})}$, $m=\lceil Dn\rceil$ & Uncond.\ ML uniqueness; under D.1: det.\ $2^{O_D(W\log(2+k))}$, \textbf{poly space} & \cite{oai} (D.2): fixed-power $k\le l^C$ ($2^{O_C(Wl_2)}$)\\
+$k=\lceil l^2\rceil$, $M=n^{1+\varepsilon}$ & Uncond.\ $2^{n/(l_2-O(1))}$ on single reused sparse reservoir; exact $\ell_{ij}$ & \cite{lyu,wagner-gbp,ms}: dense or independent lists; no shared-noise sparse reservoir analysis\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Computing the exact distance profile}\label{sec:profile}
+For $A\in\F^{m\times n}$ and $y\in\F^m$, define
+\begin{equation}
+ F_{A,y}(z)=\sum_{u\in\F^n}z^{\wt(Au+y)}=\sum_{j=0}^m H_j(A,y)z^j .
+ \label{eq:profile}
+\end{equation}
+When $A$ has rank $r$, every image word has $2^{n-r}$ preimages. Equation~\eqref{eq:profile} retains this multiplicity.
+
+\begin{theorem}[Incidence-sensitive profile computation]\label{th:main}
+Assume the Boolean tensor contraction bound in \cite[Theorem D.1]{oai}. For $m\le Dn$, put $d=E/n$, where $E$ is the number of ones in $A$. For arbitrary $A,y$ the coefficients $H_0,\ldots,H_m$ can be computed deterministically in polynomial space and
+\[
+ \poly_D(n)\,2^{O_D(n\min\{1,\log(2+d)/\sqrt{\log n}\})}
+\]
+bit operations. The constants are uniform in $d$.
+\end{theorem}
+
+\paragraph{Contraction interface.}
+The input to D.1 is a bipartite multigraph carrying one bit per edge and one tensor per vertex. Contraction sums the product of local entries over edge labels. With $O(s)$ edges, maximum degree at most $\lceil s^{9/10}\rceil$, polynomially many vertices and polynomial-time entries in $(\mathbb Z/2^P\mathbb Z)[z]/(z^\ell)$, $P,\ell=O(s)$, the stated bound is $\poly(s+\mathcal L)2^{O(s/\sqrt{\log s})}$ bit operations and polynomial space, where $\mathcal L$ is the description length. We use this interface as an explicit hypothesis.
+
+\begin{proof}[Proof of Theorem~\ref{th:main}]
+\emph{Balance the incidences.} Put $L=\max\{2,\lceil E/n\rceil\}$. Split each column into chunks of at most $L$ occurrences. A fresh copy of the input bit serves each additional chunk; successive copies are constrained to agree. Split each row into chunks of at most $L$ and store the preceding prefix parity between consecutive chunks. An even-parity constraint sets each prefix. The final chunk and the last prefix determine the output parity. Empty rows supply $z^{y_i}$. Each operation adds at most $E/L\le n$ bits. We obtain $N\le3n$ bits, $a\le m+2n$ factors, and $B=O_D(n+E)$ incidences, with degrees at most $L+2$ on both sides. Every message has a unique valid extension.
+
+\emph{Discard terms divisible by the counting modulus.} Work in $R=(\mathbb Z/2^{n+1}\mathbb Z)[z]/(z^{m+1})$. A factor taking values $u_i,v_i$ on even and odd parity has the following integral multilinear expansion on Boolean ports:
+\begin{equation}
+ u_i+(v_i-u_i)\sum_{\emptyset\ne T\subseteq[q]}(-2)^{|T|-1}\prod_{j\in T}b_j .
+ \label{eq:parity}
+\end{equation}
+This follows by expanding $\prod_j(1-2b_j)$. A constraint uses $(1,0)$ and an output uses $(z^{y_i},z^{1-y_i})$. A product term selecting $b$ incidences from $r$ nonempty factors is divisible by $2^{b-r}$. Thus only terms with $b\le n+r\le K:=n+a$ need be indexed. Precision $n+1$ suffices because each final count is in $[0,2^n]$.
+
+\emph{Contract the indexed choices.} Split the factors and the bits separately into $J=\lceil n^{1/4}\rceil$ groups of nearly equal size. If a group pair has $B_{gh}$ incidences, prescribe $t_{gh}$ selected incidences. Enumerate all feasible arrays with $\sum_{gh}t_{gh}\le K$; there are at most $(K+1)^{J^2}$. For each group pair use $\lceil\log\binom{B_{gh}}{t_{gh}}\rceil$ wires to name a subset in a fixed order. Invalid binary indices produce zero. Each factor group multiplies its coefficients in \eqref{eq:parity}. Each bit group contributes $2^u$ if $u$ of its bits are untouched, because each touched bit must be one for the monomial to contribute. Subset unranking and all tensor entries cost polynomial time. Summing these contractions enumerates exactly the retained incidence terms with their multiplicities.
+
+For one array the union of selected subsets uses at most $K$ incidences. The wire count is at most
+\[
+ J^2+\log\binom{B+K}{K}=O_D\!\left(n\log(2+d)\right).
+\]
+Indeed, encode a subset of size at most $K$ as a size-$K$ multiset padded with a dummy. If $\log(2+d)>\sqrt{\log n}$, enumerate all $2^n$ messages instead. Otherwise $L\le 2^{\sqrt{\log n}}+2=n^{o(1)}$, uniformly. Set $s=\lceil n\log(2+d)\rceil$. Each group has at most $O_D(n^{3/4}(L+2))$ incident wires, below $s^{9/10}$ for large $n$. The extra $O_D(\sqrt n\log n)$ bits in the exponent from enumerating arrays are $o(W)$. Sequential processing gives polynomial space; taking least nonnegative residues recovers all integer coefficients.
+\end{proof}
+
+\paragraph{Two comparisons.}
+At $m=\Theta(n)$ and exact row weight $k$, charging one wire per incidence would cost $O(nk)$ wires. Theorem~\ref{th:main} bounds the cost in terms of $O(n\log(2+k))$. For $k=\lceil 2^{(\log n)^{1/3}}\rceil$ its exponent is $O(n/(\log n)^{1/6})$. For $k\le(\log n)^C$ with fixed $C$, there is a direct alternative. Introduce $m$ residual variables, impose the $m$ row equations and sum the residuals in a balanced binary adder. The level with $O(m/2^j)$ additions of $O(j)$ bits costs $O(mj/2^j)$ constant-degree equations, giving $O(m)$ in all. Auxiliary bits are determined uniquely. Count separately at each target weight using \cite[Lemma D.2]{oai}. This reproduces $O_C(W\log\log n)$ in the exponent; the uniform density bound above also covers growing powers.
+
+For $m=\Theta(n)$, a supplied circuit of $g$ two-input XOR gates for $u\mapsto Au$ gives another estimate. Gate tensors, fan-out equality trees, output factors and bipartite subdivisions use $O(n+m+g)$ bounded-degree wires, so D.1 gives $2^{O((n+m+g)/\sqrt{\log(n+m+g)})}\poly(n+m+g)$ time. In particular linear-size encoders allow $2^{O(W)}$ at linear sample size. For independent weight-$k$ rows with $k=\lceil(\log n)^C\rceil$, $C>0$, a typical map requires $\Omega(mk)$ XOR gates: circuits of size at most $g$ describe at most $(g+1)(n+g+2)^{2g+m}$ maps, whereas $\binom nk^m$ matrices are equiprobable. Taking $g=\lfloor mk/8\rfloor$ makes their ratio $2^{-\Omega(mk\log n)}$. This counting argument concerns circuits outputting the entire map; the profile itself is a different function.
+
+
+
+\section{From a profile to the transmitted message}\label{sec:ml}
+\algline{Algorithm 1. Global maximum-likelihood decoding.}
+Compute $F_{A,y}$ and let $w^*=\min\{j:H_j>0\}$. Extend an initially empty prefix by zero if the zero branch has a completion of residual weight $w^*$; otherwise extend it by one. To test a prefix, add its fixed columns' contribution to $y$ and zero those columns while retaining the $n$ declared variables. This multiplies the restricted counts by a known power of two and preserves positivity. At most $n$ further profile queries return an ML word. A threshold-only oracle needs an additional $\lceil\log(m+1)\rceil$ queries to locate $w^*$. All calls retain the time and space bounds of Theorem~\ref{th:main} up to polynomial factors.
+
+A simpler statistic suffices for decision. For $\eta<\rho<1/2$ with $D(1-h_2(\rho))>1$, accept if any $H_j>0$ with $j\le\rho m$. Conditional on any fixed matrix, the planted word passes except with probability $e^{-\Omega(m)}$, by a binomial tail bound. For independent fair labels the union bound gives false acceptance at most $2^{n-m(1-h_2(\rho))}$. At $D=3$, $\eta=0.10$, $\rho=1/8$ the latter is at most $2^{-0.369n}$. Identifying the transmitter requires control of the competitors that tie or beat it.
+
+\begin{lemma}[Parity under sampling without replacement]\label{lem:mix}
+For a uniform $k$-subset $R\subseteq[n]$ and a fixed $w$-subset $S$, write $p_w=\Pr[|R\cap S|\text{ is odd}]$, $s=\min(k,n-k)$ and $u=\min(w,n-w)$. Then
+\begin{equation}
+ |1-2p_w|\le \exp\!\left(-\frac{s u}{16n}\right).
+ \label{eq:row-bias}
+\end{equation}
+In particular $p_w\ge c_0\min\{1,su/n\}$ with $c_0=(1-e^{-1/16})/2$.
+\end{lemma}
+\begin{proof}
+Complementing either set changes its parity sign by a deterministic factor in $\{1,-1\}$. A uniform relative permutation also shows that interchanging $k$ and $w$ preserves the intersection law. It suffices to sample an $a$-subset from a population with $b$ marked positions, where $a=\min(s,u)\le b=\max(s,u)\le n/2$. The case $a=0$ is immediate. Pair the first $2a$ positions of a random permutation and choose one member of each pair by independent fair coins. This gives a uniform $a$-subset. Conditional on the pairs, just one mixed pair makes the parity unbiased. Before each of the first $\lceil a/4\rceil$ pairs fewer than $a/2$ positions have been removed. At least $b/2$ marked and $n/4$ unmarked positions remain, so the conditional probability of a mixed pair is at least $2(b/2)(n/4)/n^2=b/(4n)$. The probability of no mixed pair is at most $(1-b/(4n))^{\lceil a/4\rceil}\le e^{-ab/(16n)}$. This proves \eqref{eq:row-bias}. Concavity of $1-e^{-t/16}$ on $0\le t\le1$ and monotonicity thereafter give the final bound.
+\end{proof}
+
+\begin{theorem}[ML identifiability below channel capacity]\label{th:ml}
+Fix $0<\eta<1/2$ and $D>1/(1-h_2(\eta))$. Let $m=\lceil Dn\rceil$, draw the rows independently and uniformly with weight $k=k(n)$, and draw $e_i$ independently from $\mathrm{Ber}(\eta)$, independently of $A$. Assume $s=\min(k,n-k)=\omega(\log n)$. For any transmitted $x$, with probability $1-n^{-\omega(1)}$ over $(A,e)$, the entire set of ML minimizers is
+\[
+ \begin{cases}
+ \{x\}, & k\ \text{odd},\\
+ \{x,x+\mathbf1\}, & k\ \text{even}.
+ \end{cases}
+\]
+This probability bound is unconditional. Under D.1, for $k\le(\log n)^C$ with fixed $C$ in this range, a representative is recovered in $\poly(n)2^{O_{C,D}(n\log\log n/\sqrt{\log n})}$ time and polynomial space. For even $k$, its complement gives the other representative.
+\end{theorem}
+\begin{proof}
+For a difference $v$ of weight $w$, put $N=\wt(Av)$. Conditional on $A$, the competitor ties or beats $x$ exactly when at least $N/2$ of the $N$ affected noise bits are one. The Chernoff bound for this binomial tail is $\beta^N$, where $\beta=2\sqrt{\eta(1-\eta)}<1$ (also valid at $N=0$). The independent rows give $N\sim\Bin(m,p_w)$. Hence the joint probability of this competitor event is at most
+\begin{equation}
+    (1-(1-\beta)p_w)^m\le e^{-(1-\beta)mp_w}.               \label{eq:ml-pair}
+\end{equation}
+The cases $v=0,\mathbf1$ are handled separately. For the latter, even $k$ gives an unavoidable tie and odd $k$ gives $N=m$, with competitor probability at most $\beta^m$.
+
+Set $c=(1-\beta)c_0$, and choose a small constant $0<\delta<1/2$ with $h_2(\delta)\ln 2<cD$. Group the other differences by $u=\min(w,n-w)$; there are at most $2\binom nu$ at each $u$.
+For $1\le u\le n/s$, Lemma~\ref{lem:mix} and \eqref{eq:ml-pair} give total probability at most
+\[
+       2\sum_{u\ge1}(n e^{-cDs})^u=n^{-\omega(1)}.
+\]
+For $n/s<u\le\delta n$, the same bounds give at most $2\cdot 2^{n h_2(\delta)}e^{-cDn}=e^{-\Omega(n)}$.
+
+For $u>\delta n$, \eqref{eq:row-bias} gives $|1-2p_w|\le b_n=e^{-\delta s/16}=o(1)$. Fix $\rho\in(\eta,1/2)$ with $D(1-h_2(\rho))>1$, which exists by the strict rate assumption. Except with probability $e^{-\Omega(n)}$, $\wt(e)\le\rho m$. Condition on any such $e$. For a prescribed $v$, every value of $Av$ has probability at most $2^{-m}(1+b_n)^m$ over $A$. A tie or improvement places $Av$ in the ball of radius $\lfloor\rho m\rfloor$ about $e$. Even after taking the union over all $2^n$ differences, the probability is at most
+\[
+  2^{n-m[1-h_2(\rho)-\log(1+b_n)]}=2^{-\Omega(n)} .
+\]
+Combining the three ranges excludes every competitor outside the asserted set, including ties. The message only translates the candidate set, so this bound is the same for every transmitted $x$. The algorithmic conclusion follows from Algorithm~1.
+\end{proof}
+
+The growth hypothesis has an observable consequence. A specified column is zero with probability $(1-k/n)^m$. For fixed $k$, the expected number of zero columns is asymptotic to $ne^{-Dk}$. Two column-absence indicators have nonpositive covariance, since the probability a row misses both is at most $(1-k/n)^2$. The variance of their sum is at most its mean, so a linear number of bits are unobserved with high probability. For $k=O(\log n)$ even one specified column is absent with probability at least $n^{-O(1)}$.
+
+\paragraph{Recovery from a feasible word.}
+A fixed residual threshold can admit many witnesses. A witness can nevertheless suffice as an initial estimate when the matrix is random. Write $\ell(z)=\wt(Az+y)$ and let $\rho_D\in(0,1/2)$ satisfy $h_2(\rho_D)=1-1/D$.
+\begin{proposition}[Correction by single-bit flips]\label{prop:clean}
+Under Theorem~\ref{th:ml} with $\log n\ll k\le(\log n)^{O(1)}$, fix $\eta<\rho<\rho_D$. With high probability, simultaneously for every $z$ with $\ell(z)\le\rho m$, repeatedly flipping the coordinate giving the largest positive decrease in $\ell$ returns a member of $[x]$ in $O(nk)$ word operations on the incidence lists.
+\end{proposition}
+The proof is in Section~\ref{sec:proof-clean}. This bound prices the correction step. Finding a feasible word remains part of the cost of an end-to-end decoder.
+\section{Trading samples for smaller ML problems}\label{sec:block}
+Let $S\subset[n]$ have $b$ coordinates. A row survives restriction to $S$ precisely when its whole support lies in $S$, with probability $p_b=\binom bk/\binom nk$. Conditional on survival the row remains uniform of weight $k$ on $S$, and the noise law is unchanged. We use the support restriction of \cite[Sec.~3]{chen}.
+\algline{Algorithm 2. Local ML with a common anchor.}
+\begin{enumerate}
+\item Cover $[n]$ by predetermined $b$-sets all containing coordinate $1$. Within each set keep its supported rows and split the first eligible rows into $R$ disjoint batches of $\lceil D_0b\rceil$ rows each. Return failure if too few survive.
+\item Compute an ML word in each batch. Randomly permute the coordinates and translate by a uniform message mask before a deterministic ML call; undo both transformations on the output. This makes its error distribution exchangeable.
+\item For each assigned $j$ take the majority of the batch estimates of $x_j+x_1$. These estimates define two complementary messages. For odd $k$ return the one having the smaller full residual. For even $k$ return the pair.
+\end{enumerate}
+
+\begin{theorem}[Search by overlapping coordinate blocks]\label{th:pure-block}
+Let $0<\eta<1/2$ be fixed. Assume $k\to\infty$, $k\le(\log n)^{O(1)}$, $k^2=o(b)$, and $\log n\ll b\le n$. There is a constant $K_\eta$ such that, given $M$ independent random exact-weight-$k$ rows with independent noise of rate $\eta$, the condition
+\[
+             M p_b\ \ge\ K_\eta b(1+\log n/k)
+\]
+suffices for high-probability recovery of each fixed secret, up to global complementation for even $k$. The time is $\poly(M,n)2^b$ unconditionally. Assuming D.1 it is also bounded by
+\[
+        \poly(M,n)\,2^{O_\eta(b\log(2+k)/\sqrt{\log b})}.
+\]
+Both algorithms use polynomial space in the input length.
+\end{theorem}
+\begin{proof}
+Cover all coordinates by $O(n/b)$ predetermined sets of size $b$, each containing coordinate 1. Pad the last set if necessary. In any specified set the number of retained rows is binomial with parameters $M,p_b$. Conditional on its membership indicators, the retained rows are independent uniform weight-$k$ rows on the set, with unchanged independent noise. Split the first retained rows in this set into $R=\lceil K(1+\log n/k)\rceil$ disjoint batches of $q_0=\lceil D_0 b\rceil$ observations. Here $K,D_0$ are constants depending only on $\eta$. A Chernoff bound and a union bound give enough rows in all sets with probability $1-o(1)$ if $K_\eta$ is sufficiently large. Within-set analysis only conditions on the indicators for that set; independence between sets is unnecessary.
+
+On one batch choose an ML word $z$; put $U=\min(\wt(z+x_S), b-\wt(z+x_S))$. We show $\E[U/b]\le e^{-c_\eta k}$ for a sufficiently large $D_0$. For fixed difference $v$, let $p(v)$ be the probability of odd intersection with one row. The probability it ties or improves on the transmitted word is at most $(1-\lambda p(v))^{q_0}$, where $\lambda=1-2\sqrt{\eta(1-\eta)}>0$, by the exponential moment for the comparison on the altered positions. Put $u=\min(\wt(v),b-\wt(v))$. For $1\le u\le b/k$, a single intersection with the smaller support has probability at least $c ku/b$, and no intersection has probability at least $c$, by the hypergeometric product formula (uniformly for large $b$). These bounds cover both parities of $k$ and both orientations. Thus the comparison probability is at most $p^u$ with $p=e^{-c' D_0\lambda k}$. For $b/k<u\le b/2$, coupling to $k$ independent draws bounds the absolute parity bias by $(1-2u/b)^k+O(k^2/b)\le e^{-2}+o(1)$. Summing over all these differences costs at most $2^b e^{-c''\lambda D_0 b}=e^{-\Omega(b)}$ for large fixed $D_0$.
+
+There are at most $2\binom bu$ differences for each small $u$. Below $u_0=2e b\sqrt p$ the contribution to $\E[U/b]$ is at most $u_0/b$. For $u\ge\max(1,u_0)$, $\binom bu p^u\le(\sqrt p/2)^u$. Summing $2(u/b)(\sqrt p/2)^u$ establishes the claim, including $u_0<1$.
+
+Before each ML call randomly permute coordinates and add the labels of an independent uniform message mask, then undo both transformations on the output. This makes the error word exchangeable for every fixed secret. Equivalently, uniform tie breaking among ML words has the same symmetry. The fraction of unordered coordinate pairs with incorrect relative bit is $2U(b-U)/(b(b-1))$. The error probability of the relative bit between coordinate 1 and any specified coordinate is therefore at most $e^{-c'''_\eta k}$ for large $n$. For a given set the batches have independent errors. Majority voting on that relative bit fails with probability at most $2^R e^{-c'''_\eta kR/2}$. Choose $K$ so the union over the $O(n)$ relative bits queried in the cover has probability $o(1)$. The reported relative bits give $x$ with a single unknown global orientation. For odd $k$, compare the two candidates on all observations: their residuals are complementary and the true noise weight is less than $M/2$ with high probability. For even $k$ they are equivalent.
+
+ML by enumeration costs $2^b\poly(n)$ per batch. Alternatively use Theorem~\ref{th:main} and fix message bits one at a time at the exact minimum distance, retaining $b$ as the size bound by imposing unary restrictions if needed (or drop fixed bits and pad with fixed zero bits). The batch has $O_\eta(b)$ rows and $O_\eta(bk)$ incidences. A unary restriction is an even- or odd-parity hard factor in the proof of Theorem~\ref{th:main}; it adds one incidence. Computing retained row lists, symmetrizations, and final scores has polynomial cost in $M,n$.
+\end{proof}
+
+\begin{corollary}[Regimes around logarithmic row weight]\label{cor:pure-scales}
+Let $W=n/\sqrt{\log n}$. Fix $\varepsilon>0$ and $M=\lceil n^{1+\varepsilon}\rceil$. All algorithms below use polynomial space.
+\begin{enumerate}
+\item For any growing $1\ll k=o(\log n)$, enumeration gives unconditional subexponential recovery in time $2^{O(n/g)}=2^{o(n)}$ with $g=\min\{n^{\varepsilon/(2(k-1))},n^{1/2}\}$. In particular, $k=\lceil(\log n)^s\rceil$ ($0<s<1$) achieves $2^{O(n\,2^{-\Omega_\varepsilon((\log n)^{1-s})})}$ (which is $2^{o(W)}$ for $1/2<s<1$), and $1\ll k\le(\varepsilon/2)\log n/\log\log\log n$ achieves $2^{O(n/\log\log n)}$ (since $g\ge\log\log n$).
+\item For every fixed $0<\delta<2\varepsilon$, enumeration gives unconditional $2^{O(W)}$ recovery throughout $1\ll k\le(2\varepsilon-\delta)\log n/\log\log n$.
+\item Under D.1, a sufficient sample budget for $2^{O_\eta(W)}$ recovery at any growing polylogarithmic $k$ is
+\[
+       M=\left\lceil K'_\eta n(1+\log n/k)
+                     [\log_2(2+k)]^{k-1}\right\rceil .
+\]
+This budget fits $n^{1+\varepsilon}$ throughout $1\ll k\le c_\varepsilon\log n/\log\log\log n$ for sufficiently small fixed $c_\varepsilon>0$. At $k=\lceil(\log n)^2\rceil$ it is $n\,2^{\Theta((\log n)^2\log\log\log n)}$.
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+For $b=\lceil n/g\rceil$ with $g\le n^{1/2}$, we have $b\ge n^{1/2}\gg\max\{\log n,k^2\}$, so $p_b=(b/n)^k(1+O(k^2/b))$ by the product formula and $M p_b/b=(1+o(1))(M/n)g^{-(k-1)}$. In~(1), $1\ll k=o(\log n)$ implies $n^{\varepsilon/(2(k-1))}\to\infty$, hence $g\to\infty$ and $M p_b/b\ge(1+o(1))n^{\varepsilon/2}\gg 1+\log n/k$; enumerating each block gives time $2^{O(n/g)}=2^{o(n)}$. In~(2), taking $g=\sqrt{\log n}$ gives $g^{k-1}\le n^{\varepsilon-\delta/2}$ and $b=O(W)$. In~(3), taking $g=\log_2(2+k)$ and contracting each batch via Theorem~\ref{th:main} gives $b\log(2+k)/\sqrt{\log b}=O(W)$. For the quasipolynomial budget, $\log M=(\log n)^{O(1)}=o(W)$, including the time to scan the input.
+\end{proof}
+
+\paragraph{Where support restriction stops.}
+For $s_b=\lceil d_0b\rceil$, $d_0>0$ fixed, the chance that any $b$-set contains $s_b$ entire rows is bounded by
+\[
+ \binom nb\binom{M}{s_b}p_b^{s_b}\le
+ \binom nb(eMp_b/s_b)^{s_b}.
+\]
+At $k=\lceil(\log n)^2\rceil$ and $b=\lceil n/\log(2+k)\rceil$, this tends to zero for every polynomial $M$: writing $g=n/b$, the negative term $-s_b k\log g$ in its logarithm dominates $O(b\log g+s_b\log M)$. This accounts even for choosing the coordinate set after inspecting all rows. It explains why Algorithm~2 requires a larger sample budget at this row weight.
+
+\section{Pair checks at squared-logarithmic row weight}\label{sec:pair}
+Throughout this section $M=\lceil n^{1+\varepsilon}\rceil$, $k=\lceil(\log_2 n)^2\rceil$, $\varepsilon>0$ is fixed, and $\theta=1-2\eta$. Let $\boldsymbol e_i$ denote a coordinate vector. A \emph{pair check} for $g=\boldsymbol e_i+\boldsymbol e_j$ is a set of row indices $I$ satisfying $\bigoplus_{a\in I}A_a=g$. Multiplying their observed signs yields a measurement of $(-1)^{x_i+x_j}$ with noise sign $\prod_{a\in I}(-1)^{e_a}$. For a design-dependent check using $t$ distinct rows the expected noise sign is $\theta^t$. Different checks can reuse rows, and their errors then need not be independent.
+
+\subsection{How short can one check be?}
+\begin{theorem}[Shortest check, uniformly over coordinate pairs]\label{th:constant}
+Let $\ell_g$ be the minimum size of an unrestricted set of rows summing to $g$, with $n/\infty=0$. Then
+\[
+ \max_{\wt(g)=2}\left|\frac{n}{\ell_g}-\varepsilon\log n-\log\log n-\log(\mathrm e\varepsilon)\right|\xrightarrow{\Pr}0 .
+\]
+\end{theorem}
+The leading scale can be read from a count. Around the relevant lengths, a prescribed set of $s$ rows hits a fixed pair with probability $2^{-n+o(s)}$. Balancing this against $\binom Ms$ gives $\log\binom Ms=s\log(\mathrm e M/s)+o(s)$ and explains the additive constant. The upper bound on $\ell_g$ additionally requires that overlapping subsets hit with sufficiently weak dependence, uniformly over all target pairs. Section~\ref{sec:proof-pair} gives the moment estimates and proves the uniform assertion.
+
+There is also a search reduction at essentially this length. Partition a constant number of disjoint replicas into $t$ tables with $L$ original rows each. Choose $L=\Theta_{\varepsilon,\eta}(n^\varepsilon\log n)$ and the least even $t$ with $t(\log L-K)\ge n$, for a sufficiently large fixed $K$. An address selects one row per table. For every pair, a majority of replicas have $2^{Kt+o(t)}$ hitting addresses whose average observed sign is $(-1)^{x_i+x_j}\theta^t2^{o(t)}$. A routine of cost $T$ that returns the address whenever a randomly thinned instance has exactly one hit gives full recovery in
+\[
+ \bigl(T+\poly(M,n)\bigr)2^{O_{\varepsilon,\eta}(n/\log n)} .
+\]
+Section~\ref{sec:proof-pair} proves the signed estimate on the original reused observations and the thinning reduction. A four-list implementation for the fixed length uses time $2^{n/2+O(t)}$ and space $2^{n/4+O(t)}$ by streaming two sorted half-sum lists \cite{ss}. The critical length alone does not supply a $2^{O(W)}$ algorithm.
+
+\subsection{An explicit decoder with longer checks}
+The next algorithm uses lists of independently simulated entries conditional on the observed sample. A fresh entry picks one row uniformly from each of several disjoint tables and XORs them. Simulations may use the same physical rows. On a typical fixed sample, the conditional sign distribution of the selected combinations can be controlled using the bits the algorithm actually read.
+\algline{Algorithm 3. Construct and vote on a pair check.}
+\begin{enumerate}
+\item Set $d=n-1$, $r=2^D$, $b=\lceil d/(D+3/4)\rceil$ and choose an even $s\asymp_{\varepsilon}b/\log n$. Split the reservoir into $rs$ equal tables, with $s$ tables per leaf, discarding the remainder. Construct $r$ lists of $4^D n^2 2^b$ independent simulated entries in the even-weight subspace. Add the target $g$ to the coefficient of every entry in the first list.
+\item Use a public random basis for the even subspace. At each of the first $D-1$ levels, match two lists on their next $b$ bits. Use a fixed key order and generation order within each key to retain disjoint pairs totaling one quarter of the preceding list size. Abort on an underfilled level. Pairing and tie breaking use only exposed bits and generation indices.
+\item At the root match on all remaining bits, taking disjoint matches. Read back the $rs$ indices of each match, verify its original XOR, and multiply its label signs. Vote on each anchor parity $x_1+x_j$, then orient the message as in Algorithm~2.
+\end{enumerate}
+\begin{theorem}[Constructive check length versus decoding time]\label{th:trade}
+For fixed $C>16(1+1/\varepsilon)$, use $s=2\lceil Cb/(2\log n)\rceil$ in Algorithm~3. There is $\tau=\tau_{C,\eta}>0$ such that for every power of two $2\le r\le\tau\log n$ the algorithm recovers $[x]$ with high probability, in time and space $2^{b+O_{\varepsilon,\eta}(\log n)}$, using checks of $rs$ distinct original rows.
+\end{theorem}
+Write $l=\log n$ and $l_2=\log l$. For a length cap $W$, take $r$ of order $\sqrt l\, l_2$ (dyadic and with a sufficiently small constant). This gives log time at most $n/(\tfrac12 l_2+\log l_2-O_{\varepsilon,\eta}(1))$. Taking $r$ of order $l$ gives length $O_{\varepsilon,\eta}(n/l_2)$ and log time at most $n/(l_2-O_{\varepsilon,\eta}(1))$. More generally, for $h\to\infty$ with $h\log h\le c_{\varepsilon,\eta}l$, taking $r$ of order $h\log h$ gives check length $\le hn/l$ and log time at most $n/(\log h+\log\log h-O_{\varepsilon,\eta}(1))$. The proofs and list-size accounting appear in Section~\ref{sec:proof-tree}. The time bounds include the votes needed to overcome the exponentially small individual sign bias.
+
+\subsection{A sufficient average-case problem for the remaining exponent}
+There is an alternative to evaluating this particular tree. Put $s=\Theta_\varepsilon(n/l)$, choose $r$ to be the largest power of two at most $W/s$, and choose $d'=n-1-Q$ divisible by $r$ with $Q=O_\varepsilon(nl_2/l)=o(W)$. Form $r$ independent lists of $N=2^{d'/r}=2^{\Theta_\varepsilon(W)}$ independent uniform $d'$-bit vectors. An address chooses one entry per list.
+\begin{proposition}[Reduction to uniform-list XOR]\label{prop:uniform}
+If in worst-case time $N^{O(1)}$ a procedure returns a verified zero-XOR address on these random lists with probability $N^{-O(1)}$ or greater, then sparse LPN in the ensemble of this section admits $2^{O_{\varepsilon,\eta}(W)}$-time recovery. Both polynomial exponents must be uniform in the growing $r$.
+\end{proposition}
+The expected number of hits is one; distinct addresses have pairwise independent sums, so the second moment is $2-N^{-r}$ and a hit exists with probability at least $1/2$. The missing step is efficient search at this list density and growing $r$. Section~\ref{sec:proof-tree} proves the simulation, the lifting probability, and the effect of noisy votes. Average-case $k$-XOR with explicit dependence on the number and density of lists has been studied in \cite{dkk}.
+
+\paragraph{A one-bit formulation.}
+Equivalently for the purposes of Proposition~\ref{prop:uniform}, give a test the last $r-1$ lists and one challenge. In the first distribution the challenge is the XOR of one independently and uniformly selected entry from each list. In the second it is a fresh uniform vector. A test with inverse-polynomial acceptance gap and polynomial cost in $N$, uniformly in $r$, suffices for recovery in $2^{O(W)}$. Conversely, any polynomial-cost finder of inverse-polynomial success yields such a test. The reduction is proved at the end of Section~\ref{sec:proof-tree}. The set of attainable challenges occupies at most $1/N$ of the group, so exact membership would distinguish with gap at least $1-1/N$. Notice that at $N=2^{d'/r}$ and growing $r=\Theta(\sqrt{\log n})$, reaching time $N^{O(1)}$ crosses the critical-density generalized-birthday barrier, so this reduction cleanly separates sparse-LPN sample reuse from the core average-case $r$-XOR bottleneck.
+
+\section{Proof of the single-bit correction guarantee}\label{sec:proof-clean}
+
+We first give a basin estimate that also covers starting points chosen as a function of the data. In this section $S_i$ denotes the support of row $i$, $\theta=1-2\eta$, and a correcting gain is $\ell(z)-\ell(z+\boldsymbol e_j)$. The bit-flipping rule is classical \cite{ss-flips}.
+
+\begin{theorem}[A uniform basin for steepest single-bit descent]\label{th:flip-basin}
+Under the ensemble and row-weight hypotheses of Proposition~\ref{prop:clean}, fix any $0<\epsilon<1/4$. With probability $1-o(1)$ the rule recovers $[x]$ from every seed at message distance at most
+\[
+              (1/4-\epsilon)\frac{n\ln k}{k}
+\]
+from the class, allowing arbitrary data-dependent seeds and tie breaking. Here $\ln$ is the natural logarithm. In any ball of fixed radius $Cn/k$ around a representative, every nonzero erroneous support has an erroneous coordinate with gain at least $c_C k$, for some $c_C>0$ depending also on $D,\eta$. Recovery from such seeds takes $O(nk)$ word operations on the incidence lists, with constants depending on the fixed parameters. The coefficient $1/4$ specifies a sufficient basin; we do not determine its maximal size.
+\end{theorem}
+\begin{proof}
+Translate to $x=0$. Write $T$ for an error support of size $t>0$, $\lambda=kt/n$, and $L_i=|S_i\cap T|$. The sum of the gains from correcting one of its erroneous bits is
+\[
+ G_T=\sum_{j\in T}g_j(\mathbf1_T)
+     =\sum_i(1-2e_i)L_i(-1)^{L_i+1}.
+\]
+For one row, size biasing an intersection leaves a hypergeometric random variable $L'$ with parameters $(n-1,t-1,k-1)$, so that $\E[L(-1)^{L+1}]=\lambda\E(-1)^{L'}$. A coupling of sampling with and without replacement changes a parity expectation by $O(k^2/n)$. The former gives $(1-2(t-1)/(n-1))^{k-1}$. Uniformly for $\lambda\le (1/4-\epsilon/2)\ln k$, this is $(1+o(1))e^{-2\lambda}$, by expansion of the logarithm; the coupling error is $o(e^{-2\lambda})$ since $k$ is polylogarithmic. The same approximation holds for $\E(-1)^L$.
+
+For completeness, the hypergeometric factorial moments satisfy $\E(L)_j\le\lambda^j$ for falling factorials. By expanding $z^L$ about $z=1$ and differentiating, $\E[(L)_j z^L]\le z^j\lambda^j\exp(\lambda(z-1))$ for $z\ge1$ and $j=1,2$. For $0\le a\le1/(1+\lambda)$ this gives $\E[L^2e^{aL}]\le C(\lambda+\lambda^2)$. Apply $e^{-aY}\le1-aY+a^2Y^2e^{a|Y|}/2$ to $Y=(1-2e)L(-1)^{L+1}$ with $a$ a sufficiently small constant times $e^{-2\lambda}/(1+\lambda)$. Independence across rows gives constants $c,c'>0$ such that
+\[
+ \Pr[G_T<c m\lambda e^{-2\lambda}]
+       \le \exp[-c'm\lambda e^{-4\lambda}/(1+\lambda)] .
+\]
+For $\lambda\le1$ the exponent dominates $t\ln(en/t)$ by $k\gg\log n$. For $1\le\lambda\le(1/4-\epsilon/2)\ln k$, one has $k e^{-4\lambda}/(1+\lambda)\gg\ln(ek/\lambda)$. Summing the bounds over supports and sizes gives $o(1)$. On the resulting event a correcting coordinate of gain at least $c(mk/n)e^{-2\lambda}$ exists for every such $T$.
+
+A steepest flip could initially choose a correct coordinate. To keep its whole path in the region just proved, put $L_0=(1/4-\epsilon)\ln k$, $t_0=\lfloor nL_0/k\rfloor$ and $t_1=\lceil n(L_0+1)/k\rceil$. For fixed $T$, $\ell(\mathbf1_T)$ is a sum of independent Bernoulli variables of mean $m(1-\theta\E(-1)^L)/2$. The mean on the $t_1$-sphere exceeds the largest mean inside $t_0$ by $\Omega(m e^{-2L_0})$. Hoeffding's bound makes this separation simultaneous with probability $1-o(1)$: its exponent $\Omega(m e^{-4L_0})$ dominates the log number $O(n(\ln k)^2/k)$ of supports considered. A decreasing path cannot reach that sphere. At every nonzero point inside it a positive move exists, so all paths finish at the representative. The same argument with $L_0=C$ confines a fixed-radius start to $(C+1)n/k+O(1)$ and guarantees $\Omega_C(k)$ gain per step, hence $O_C(n/k)$ flips. For the larger stated radius the proof gives $O(n/k^{1/2+2\epsilon})$ flips. The symmetry at even $k$ permits either representative.
+
+With high probability the maximum column degree is $O_D(k)$ by a binomial tail bound and a union over columns. Initialize all integer gains in $O(mk)$ operations and keep coordinates in doubly linked buckets by gain. Flipping coordinate $j$ changes the residual on its incident rows; for each such row update the gains of its $k$ coordinates by $+2$ or $-2$. The per-flip cost is $O(k^2)$ including a scan of the $O(k)$ buckets for a positive maximum. This proves the fixed-radius time bound.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:clean}]
+Translate $x$ to zero and set $a(v)=\min(\wt(v),n-\wt(v))$. For fixed $C$ sufficiently large, $a(v)\ge Cn/k$ makes the single-row parity bias at most $e^{-C/16}$ by Lemma~\ref{lem:mix}. Thus the expected normalized loss exceeds $\rho$ by a positive constant. For $Cn/k\le a(v)\le\delta n$ Hoeffding gives $e^{-\Omega(m)}$ per candidate, absorbing all $2^{1+nh_2(\delta)}$ choices if $\delta$ is sufficiently small. For $a(v)>\delta n$, condition on any noise vector. Row independence bounds the chance that $Av$ lies in the radius-$\rho m$ ball about the noise by $2^{-m(1-h_2(\rho)-o(1))}$. The union bound succeeds because $\rho<\rho_D$. When $k$ is odd and $n-\wt(v)<Cn/k$, the complement has row parity expectation $(1+o(1))e^{-2ka(v)/n}$ by the coupling in the basin proof. Hence $v$ has mean loss at least $(1/2-o(1))m$; a union bound over $2^{o(n)}$ such words again succeeds. All feasible words therefore lie within $Cn/k$ of the transmitted class. The fixed-radius part of Theorem~\ref{th:flip-basin} gives the time bound.
+\end{proof}
+
+\section{Length, overlap and sign of short pair checks}\label{sec:proof-pair}
+
+\paragraph{Excluding very short selectors.}
+We first prove that for any fixed $0<\delta<1$, with high probability every nonempty set of $t\le(1-\delta)n/(\varepsilon\log n)$ rows has XOR of weight greater than two. For $t\le c n/k$, expose the $tk$ positions in sequence. Each step has conditional repeat probability at most $tk/(n-k+1)$. If at most $tk/4$ repeat, the odd support has size at least $tk/2$. The exceptional probability is at most $2^{tk}(tk/(n-k+1))^{tk/4}$ for a fixed selector. Small fixed $c$ makes this at most $e^{-\Omega(tk)}$, which absorbs $\binom Mt$ since $k\gg\log n$.
+
+For larger $t$, draw positions with replacement and condition each row on having distinct positions, at cost $\exp(O(tk^2/n))=2^{o(n)}$. Under replacement, independent Poisson occupancies of mean $tk/n$ conditioned on their total $tk$ give the correct law, at a further factor $O(\sqrt{tk+1})$. Each unconditioned occupancy is even with probability $(1+e^{-2tk/n})/2$. A union over the at most two odd positions costs $\poly(n)$. On $cn/k\le t\le Bn/k$ with $B$ fixed this gives $2^{-\Omega_c(n)}$ per selector against $2^{o(n)}$ selectors. Beyond $Bn/k$ there are at most $2^{(1-\delta+o(1))n}$ selectors up to the specified threshold; take $B$ sufficiently large that $\log(1+e^{-2B})<\delta/2$. This excludes zero XOR as well as the pair targets.
+
+\begin{theorem}[Length, abundance and signed bias of pair checks]\label{th:critical-pair}
+In the pair-check ensemble of Section~\ref{sec:pair}, write $\theta=1-2\eta$. Let $J$ be a sufficiently large constant depending on $\varepsilon,\eta$. Choose a power of two $L=\Theta_{\varepsilon,\eta}(n^\varepsilon\log n)$ and the least even $t$ with $t(\log_2 L-K)\ge n$, where $K$ is a sufficiently large constant depending on $\eta$. Take $J$ disjoint replicas of $t$ tables of $L$ observations each, within $M$ rows. Thus
+\[
+ t=\frac{n}{\varepsilon\log_2 n+\log_2\log_2 n+O_{\varepsilon,\eta}(1)},
+ \qquad t\log_2 L=n+Kt+O(\log n).
+\]
+With high probability, simultaneously for every pair target $g$, more than $3J/4$ replicas have $N_g=2^{Kt+o(t)}$ addresses giving $g$. In these replicas the mean product of their observed label signs has sign $(-1)^{x\cdot g}$ and magnitude $\theta^t2^{o(t)}$. The $o(t)$ terms may be chosen deterministic and uniform over the good replicas and targets. Furthermore, with high probability the minimum number of rows yielding $g$ is $n/(\varepsilon\log_2 n+\log_2\log_2 n+O_{\varepsilon,\eta}(1))$ uniformly for all pair targets, even allowing unrestricted selectors for the lower bound.
+\end{theorem}
+
+\begin{proof}
+Let $P_s(z)$ be the mass at $z$ after $s$ independent weight-$k$ rows are added. Write $\beta_w=1-2p_w$ as in Lemma~\ref{lem:mix} and $F(s)=\sum_w\binom nw|\beta_w|^s$ with $0^0=1$. Fourier inversion and the parity bias bound give
+\[
+ \max_z P_s(z)\le2^{-n}F(s),\qquad
+ F(s)\le2(1+e^{-ks/(16n)})^n.
+\]
+At even $t$, $P_t(0)=2^{-n}F(t)$. For a pair $g$, at frequency weight $w$ the mean character is $1-4w(n-w)/(n(n-1))$. Under the weights $\binom nw|\beta_w|^t/F(t)$, $\min(w,n-w)/n\to0$ in probability: the mass with $\min(w,n-w)\ge d n$ for any fixed $d>0$ is at most $2^n e^{-dkt/16}=o(1)$. Therefore
+\[
+               P_t(g)=(1-o(1))2^{-n}F(t)=2^{-n+o(t)} .
+\]
+In fact $\log F(ct)=o(t)$ for every fixed $c>0$ by the preceding upper bound. These statements also hold at $g=0$.
+
+We record a sharper estimate for use when many addresses have common entries. If $sk/n\ge(1/2+d)\ln n$ for fixed $d>0$ and $s=O(t)$, then $F(s)=2+O(n^{-c_d})$ for some $c_d>0$, hence $P_s$ is $(1+O(n^{-c_d}))2^{1-n}$ at every parity-compatible point. For $u=\min(w,n-w)\le\zeta n/k$, the hypergeometric intersection $X$ with a $u$-set satisfies
+$\Pr(X\text{ odd})\ge\E X-\E[X(X-1)]\ge(1-O(\zeta))ku/n$ and $\Pr(X\text{ odd})\le\zeta$. Thus $|\beta_w|\le\exp(-(2-O(\zeta))ku/n)$. Summing using $\binom nu\le n^u/u!$ gives $O(n^{-c_d})$ off the endpoints for small enough $\zeta$. For $u>\zeta n/k$, use $\binom nu\le(ek/\zeta)^u$ and Lemma~\ref{lem:mix}. The resulting geometric tail is superpolynomially small. This is a pointwise bound on the appropriate parity class; related mixing estimates for the fixed-coordinate-flip walk appear in~\cite{nestoridi}.
+
+Fix one replica and target. Condition on all its noise signs $\sigma_{i\ell}=(-1)^{e_{i\ell}}$. With probability $1-o(1)$ their within-table means $m_i$ all satisfy $|m_i-\theta|\le L^{-1/4}$. Put $a=\theta/2$, so that $m_i\ge a$. For an address $u$, let $Y_u$ denote its design sum. Consider the signed mass
+\[
+ Z=L^{-t}\sum_{u:Y_u=g}\prod_i\sigma_{i,u_i},\qquad B=\prod_i m_i .
+\]
+Its conditional mean over designs is $B P_t(g)$. The unsigned calculation uses all $\sigma=1$. For two independent uniform addresses, average their sign product conditional on their set of identical entries. Table $i$ contributes $1$ for an identical entry, and $(L m_i^2-1)/(L-1)$ for distinct entries. These quantities are nonnegative. After division by $B^2$, the coincidence set has the product law with inclusion probabilities $1/(L m_i^2)$. Exact independence of original rows now gives the identity
+\[
+ \frac{\E_A Z^2}{B^2P_t(g)^2}
+ =\E_H\frac{\sum_z P_H(z)P_{t-H}(g+z)^2}{P_t(g)^2},
+ \qquad H=\sum_i\mathrm{Ber}(1/(Lm_i^2)),
+\]
+The Bernoulli terms are independent. At $H=0$ the ratio is one. Convolution gives $P_H*P_{t-H}=P_t$, so for any $H$ the ratio is bounded by $\max_z P_{t-H}(z)/P_t(g)$.
+
+For $h\le t/2$ and $\varepsilon\le1$, $(t/2)k/n\sim\ln n/(2\varepsilon\ln2)$ exceeds $(1/2+d)\ln n$ for some $d>0$. Pointwise mixing thus bounds the ratio by $1+O(n^{-c_d})$. For $\varepsilon>1$, the convexity of $\ln F(s)$ (a log sum of exponentials for $s>0$) yields
+\[
+ \ln F(t-h)-\ln F(t)\le (4h/t)\ln F(t/4)=o(1)h\qquad(0\le h\le t/2).
+\]
+Indeed the slope on $[t-h,t]$ is at least the slope to its left from $t/4$. Now $\sum_i1/(Lm_i^2)\le t/(La^2)=n^{1-\varepsilon+o(1)}$. For $H\ge1$, the contribution is at most $(1+o(1))\E[\exp(o(1)H)\mathbf 1_{H\ge1}]=O(t/(La^2))$, using the product generating function and the estimate for $P_t(g)$. The $H=0$ ratio is exactly one. Thus in both regimes the excess over one is polynomially small.
+
+For $h>t/2$, put $s=t-h$. Its probability is at most $2^t a^{-2t}L^{s-t}$. Using $P_t(g)\ge(1-o(1))2^{1-n}$, the total contribution is bounded, up to a constant, by
+\[
+ (t+1)2^t a^{-2t}L^{-t}
+       \max_{0\le s\le t/2} L^s(1+e^{-ks/(16n)})^n .
+\]
+The logarithm of the maximand is convex; the endpoints have base-two log $n$ and $n/2+o(n)$ respectively. Thus the contribution tends to zero for $K>3+2\log_2(1/a)$. This endpoint estimate is needed for slack $O(t)$ in the log number of addresses. The normalized variance is $O(n^{-c})$ for some fixed $c>0$, both with actual signs and with all signs set to one. Chebyshev with relative tolerance $n^{-c/4}$ gives polynomially small failure. Consequently in a good replica the count is $(1+o(1))L^t P_t(g)$ and the corrected mean sign is $(1+o(1))B=\theta^t2^{o(t)}$. Uniform deterministic error tolerances tending to zero follow from the variance bounds. The observed signs differ by the same $(-1)^{x\cdot g}$ on every contributing address. For a fixed target, if one replica fails with probability at most $n^{-c_1}$, independence bounds the chance that at least $J/4$ fail by $2^J n^{-c_1J/4}$. Taking constant $J>12/c_1$ allows a union bound over pairs. The multiplicative constant in $L$ can then be chosen small enough that $JtL\le M$.
+
+The short-selector estimate above applies to unrestricted choices. To sharpen the lower bound, let $d_n=\varepsilon\log_2 n+\log_2\log_2 n$ and $s_- =\lfloor n/(d_n+C_-)\rfloor$ for sufficiently large fixed $C_-$. The preceding argument covers lengths up to $n/(2\varepsilon\log_2 n)$. From there to $s_-$ the uniform point-mass upper bound is $2^{-n+o(t)}$. The total number of selectors up to $s_-$ is at most $(s_-+1)(eM/s_-)^{s_-}$, where $\log_2(eM/s_-)=d_n+\log_2(e\varepsilon)+o(1)$. Taking $C_->\log_2(e\varepsilon)+1$ gives a factor $2^{-\Omega(t)}$ after the point-mass bound. A union over the zero and all targets of weight at most two still succeeds. On the upper side $t$ exceeds $n/(\log_2 L-K)$ by less than two, giving the claimed bounded error in the denominator. Both statements are on the same typical reservoir.
+\end{proof}
+
+\begin{corollary}[Search from a single isolated pair check]\label{cor:thin-pair}
+In the same ensemble, it suffices to have a label-free routine of cost $T$ on thinned tables which returns the address whenever exactly one address sums to the given pair $g$. It may return failure on other inputs. If the singleton guarantee holds on each input, full search has time $(T+\poly(M,n))2^{O_{\eta,\varepsilon}(n/\log n)}$ with high probability on the original reservoir. The thinned tables retain a fixed positive fraction of each table. No additional hash equations are imposed.
+\end{corollary}
+\begin{proof}
+On the design event in the last paragraph, any two hits differ in at least $t/3$ table positions for sufficiently large $n$: their symmetric difference is a nonempty zero-sum selector of twice that many rows. Set $a_0=\theta/4$. In any good replica $N=N_g\le2^{(K+1)t}$ and the signed sum $S$ of observed products satisfies $|S|\ge N a_0^t$. Choose a fixed $p>0$ so small that $2^{K+1}p^{1/3}<a_0/2$. Independently per table draw a uniform subset of $L'=\lfloor pL\rfloor$ rows. Write $p'=L'/L$. The chance that a specified hit survives is $p'^t$. Conditional on its survival, a different hit survives with probability at most $p'^{t/3}$ by the distance bound and sampling without replacement within each table.
+
+Run the routine on the retained rows, verify its address, and output the product of its observed signs, or zero on failure. Let $V$ be this vote. The sum over all surviving hits has expectation $p'^t S$. The discrepancy is bounded in absolute value by the number of surviving hits sharing a trial with at least one other hit. Therefore
+\[
+        |\E V-p'^t S|\le p'^t N(N-1)p'^{t/3}
+                     \le \tfrac12 p'^t N a_0^t .
+\]
+Thus the mean vote has the correct sign and magnitude at least $(p a_0/2)^t/2$ for all large $n$. This argument permits arbitrary preferences of the routine among verified addresses. Take $2^{O_\eta(t)}\poly(n)$ independent thinnings conditional on the host to estimate the sign by Hoeffding's inequality. The majority of replicas gives every anchor-relative bit simultaneously with high probability. Odd $k$ determines the remaining orientation by comparing full residuals, while even $k$ leaves the original complement ambiguity.
+\end{proof}
+
+\begin{batchlemma}
+Fix the main reservoir. Let $B$ be the finite nonempty set of equally likely outcomes of one reserved batch, and let $G$ be a finite set of targets. For each $g\in G$, let $B_g\subseteq B$ be the outcomes that miss $g$. If $|B_g|\le a$ for all $g$, then $q$ independent batches miss at least one target with probability at most $|G|(a/|B|)^q$.
+\end{batchlemma}
+\begin{proof}
+The tuples missing a particular $g$ form $B_g^q$. The union of these sets over $g$ has cardinality at most $\sum_g|B_g|^q\le |G|a^q$. Each tuple in $B^q$ has probability $|B|^{-q}$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{th:constant}]
+The lower bound on selector length in Theorem~\ref{th:critical-pair} works with $C_-=\log_2(e\varepsilon)+\zeta$ for every fixed $\zeta>0$. For the other side let $s$ be the smallest even integer at least $n/(d_n+\log_2(e\varepsilon)-\zeta)$. Count \emph{all} $s$-subsets of the $M$ available rows hitting $g$, and write $B=\binom Ms$. Stirling gives $\log_2 B=n+(\zeta+o(1))s$, since $s^2/M+\log s=o(s)$. The point and mixing bounds in Theorem~\ref{th:critical-pair} apply with this even $s$ in place of $t$.
+
+Two uniform $s$-subsets with $h$ common rows give exactly the unsigned inner ratio of that theorem. For $h\le s/2$ the bound is $1+O(n^{-c})$ when $\varepsilon\le1$. For $\varepsilon>1$ and $1\le h\le s/2$ the bound is $(1+o(1))\exp(o(1)h)$ as before. The overlap now has a hypergeometric law of mean $s^2/M=o(1)$ in this latter regime. Its factorial moments satisfy $\E\binom hj=\binom sj(s)_j/(M)_j\le(s^2/M)^j/j!$ (falling factorials), whence $\E[e^{o(1)h}\mathbf1_{h>0}]=O(s^2/M)$. For $h=0$ independence is exact.
+
+For $h>s/2$ put $v=s-h$. The probability of this overlap is $\binom sv\binom{M-s}v/B$. As above the joint ratio is at most a constant times $(1+e^{-kv/(16n)})^n$. For $0\le v\le n/k$, the latter is at most $2^n e^{-c k v}$ for an absolute $c>0$, using the bounded derivative of $\ln(1+e^{-z})$ away from zero in magnitude on $0\le z\le1/16$. The binomial product is at most $(sM)^v$. Their sum after division by $B$ is $O(2^n/B)$ because $k\gg\log n$. For $n/k\le v\le s/2$ the base-two log of the numerator is at most
+\[
+ v\log_2(M/s)+n\log_2(1+e^{-kv/(16n)})+O(s).
+\]
+Indeed $2v\log_2(es/v)=O(s)$ bounds the remaining binomial terms. The displayed main terms form a convex function; its values at $n/k$ and $s/2$ are bounded by $(1-c')n$ for some fixed $c'>0$ and all large $n$. This contribution is exponentially small. The full normalized variance therefore tends to zero and Chebyshev gives a hit with probability tending to one. The lower and upper estimates imply the limit for each fixed tolerance. 
+
+We prove uniformity of the upper bound without dividing the main reservoir into a constant number of equal parts, which would alter the denominator constant. When $\varepsilon>1$, use Suen's inequality for a dependency graph of Bernoulli indicators~\cite{janson-suen}. Two different candidate subsets are adjacent if they intersect. Write $\mu=B P_s(g)$, $D_1$ for the maximum sum of marginal hit probabilities over neighbors and $D_2$ for the sum of joint hit probabilities over unordered adjacent pairs. Then
+\[
+ D_1/\mu\le s^2/M,\qquad D_2/\mu^2=O(s^2/M)+2^{-\Omega_\zeta(s)}
+\]
+by the positive-overlap estimates. Suen's inequality gives
+\[
+ \Pr[\text{no hit}]\le \exp\!\left[-\min\left\{\mu/2,\mu^2/(8D_2),\mu/(6D_1)\right\}\right]
+ \le \exp[-\Omega(M/s^2)].
+\]
+This bound absorbs a union over all pairs. The dependency-graph condition holds because collections on disjoint sets of original row indices are independent.
+
+For $0<\varepsilon\le1$ reserve $Q=\lceil 6\log_2 n\rceil$ disjoint batches of $r=2\lceil\alpha n/(2k)\rceil$ rows, for a small fixed $\alpha>0$. Work first on $M_0=M-Qr=(1-o(1))M$ rows. This changes $\log_2 B$ by $o(s)$. The pointwise mixing bounds used above are uniform over \emph{every} even target $z$ in this regime, so the probability of no $s$-row hit on the main reservoir is $o(1)$ uniformly in $z$. Denote its random set of missed even targets by $\mathcal B$.
+
+Let $Z$ be the sum of the rows in one reserved batch and $D=\wt(Z)$. Then $\E D/n=(1-(1-2k/n)^r)/2\to(1-e^{-2\alpha})/2$. Replacing a row changes $D$ by at most $2k$, so bounded differences put $D$ in $[c_\alpha n,(1-c_\alpha)n]$ with probability $1-o(1)$, for suitable $c_\alpha>0$. Conditional on $D=d$, $Z$ is uniform on the $d$-sphere. For typical $d$ and every weight-two $g$, the law of $Z+g$ is bounded pointwise by $C_\alpha$ times the sum of the three uniform sphere laws of weights $d-2,d,d+2$. Indeed translation is injective and the three ratios $\binom n{d+j}/\binom nd$ are bounded. Let $\nu$ mix these three laws with equal weights over the common law of $D$ conditional on its typical range. The average $\E_{A_0}\nu(\mathcal B)=o(1)$, so with high probability over $A_0$ the conditional chance of $Z+g\in\mathcal B$ is $o(1)+3C_\alpha\nu(\mathcal B)<1/4$ \emph{for all pairs at once}. The reserved batches are independent on this fixed host. Applying the preceding lemma to the underlying batch row sequences bounds the probability of any missed pair by $\binom n2 4^{-Q}=o(1)$. With probability $1-o(1)$ each pair therefore has some reserved sum $Z$ for which $g+Z$ is hit. Combining the disjoint row sets gives $\ell_g\le s+r$ for every pair. Since $n/s-n/(s+r)\le nr/s^2=\alpha\varepsilon^2+o(1)$, choose $\alpha$ sufficiently small for the prescribed tolerance, then let the fixed tolerance be arbitrary. Together with the uniform lower bound this proves the convergence of the maximum error. The argument concerns existence and does not list the witnesses in the target time.
+\end{proof}
+
+\section{Proofs for explicit lists and the average-case reduction}\label{sec:proof-tree}
+
+The even-weight subspace $G\subset\F^n$ has dimension $d=n-1$. We first prove a distributional estimate for a sum of independently chosen table entries on a fixed sample. A second result gives the list-matching calculation when these entries are close to uniform everywhere. We then apply the calculation to the shorter entries of Algorithm~3 by controlling exactly the coordinates examined along a merge.
+
+\begin{lemma}[Uniform coefficient and conditional sign on one fixed reservoir]\label{lem:sparse-amplifier}
+Let $r$ be a power of two with $2\le r\le\log_2 n$. For fixed
+\[
+       C>\max\{2/\varepsilon,(\ln 2)/2\}
+\]
+take $s$ to be the smallest even integer at least $Cn/\log_2 n$. Divide $rs$ disjoint tables of $L=\lfloor M/(rs)\rfloor$ raw observations into $r$ groups of $s$ tables. In one group, an independent uniform choice of one row per table produces a coefficient $U$ and an observed sign $V$, by XOR and sign multiplication. Write $G$ for the even-weight subgroup of $\F^n$, $d=n-1$, and $B$ for the product of the empirical means of the unobserved noise signs in its $s$ tables. With probability $1-o(1)$ over the original design and noise, for all groups and \emph{every} $u\in G$,
+\[
+ \Pr(U=u\mid A,e)=2^{-d}(1+O(n^{-c})),\qquad
+ \E[V(-1)^{x\cdot u}\mid U=u,A,e]=B(1+O(n^{-c}))
+\]
+for some $c>0$, with $B=\theta^s2^{o(s)}$, $\theta=1-2\eta$. Independent fresh choices simulate independent entries conditional on this host. Each simulation takes polynomial time. Enumerating the support or computing $B$ is unnecessary.
+\end{lemma}
+\begin{proof}
+For a frequency $z$ of weight $w$, let $b_w$ be its one-row character mean $1-2p_w$. Condition on all original noise signs. The table means $m_i$ differ from $\theta$ by at most $L^{-1/4}$ except with probability $o(1)$ by Hoeffding and a union bound. Use $a=\theta/2$. The signed table coefficient $X_i=L^{-1}\sum_j\sigma_{ij}(-1)^{z\cdot A_{ij}}$ has conditional expectation $m_i b_w$ and variance $(1-b_w^2)/L$. Thus the expected absolute value of $\prod_i X_i/B$ over the independent table designs is at most
+\[
+                [b_w^2+(1-b_w^2)/(La^2)]^{s/2}.
+\]
+For the unsigned distribution set all noise signs to one. In both cases the normalized Fourier coefficients at $z=0,\mathbf 1$ equal one, since $s$ is even and row weights are fixed.
+
+We bound the sum over all other frequencies. Choose a small fixed $\gamma>0$ with $(1/2-\gamma)C\varepsilon>1$. For $|b_w|\le L^{-1/2+\gamma}$ the sum is bounded by $2^n L^{-s(1/2-\gamma)}\exp(O(s L^{-2\gamma}/a^2))=2^{-\Omega(n)}$. Here $\log_2 L=\varepsilon\log_2 n+O(\log\log n)$. For $v=b_w^2>L^{-1+2\gamma}$,
+\[
+ \ln(v+(1-v)/(La^2))-\ln v\le(1-v)/(La^2v)\le(-\ln v)L^{-2\gamma}/a^2 .
+\]
+Consequently the remaining nontrivial mass is at most $F((1-L^{-2\gamma}/a^2)s)-2=O(n^{-c_0})$, using the pointwise spectral estimate in the proof of Theorem~\ref{th:critical-pair}. Its proof via absolute eigenvalues works at real powers as well. The condition on $C$ gives $sk/n>(1/2+\delta)\ln n$ for a fixed $\delta>0$. Markov and a union bound over $O(\log n)$ groups give a polynomially small upper bound on all these absolute Fourier sums on a typical host. Fourier inversion on the even class gives the first formula and the corresponding signed mass $2^{-d}B(1+O(n^{-c}))$. Dividing the masses proves the conditional sign bound.
+\end{proof}
+
+\begin{theorem}[Constructive length--time tradeoff for sparse pair checks]\label{th:sparse-tree}
+Under Lemma~\ref{lem:sparse-amplifier}, put $D=\log_2 r$, $t=rs$, $H_0=4\log_2(4/\theta)$ and $b=\lceil(d+H_0t)/(D+1)\rceil$. Suppose $H_0t+D+1\le b/2$. With high probability an unconditional randomized algorithm produces a verified check of exactly $t$ distinct original rows for any specified pair target and recovers the transmitted class for fixed $x$, in time and space at most $2^{b+O_{\varepsilon,\eta}(\log n)}$. It uses at most $M$ original labels. The check search uses coefficients only; the subsequent vote uses noisy labels. For check search alone one may take $b=\lceil d/(D+1)\rceil$ and use the unsigned part of the lemma.
+\end{theorem}
+\begin{proof}
+Condition on a host satisfying Lemma~\ref{lem:sparse-amplifier}. Identify $G$ with $\F^d$ by dropping the final parity bit. Create $r$ lists of independently simulated entries, one per group, adding the desired pair $g$ to the coefficient in the first list. This makes the desired total zero. Store the original indices for the final check but make all choices using only coefficient keys and generation order.
+
+At level zero use lists of size $N_0=4^D n^2 2^b$ (round integer sizes up). At each of the first $D-1$ levels, match the next $b$ bits of two lists. Within each key pair entries in order without reusing an entry, then retain exactly one quarter of the preceding list size in a deterministic prefix-only order, aborting if there are too few. After any previous prefix transcript, the tails of distinct retained entries are independent; each has density between $1-\delta$ and $1+\delta$ relative to uniform on its remaining bits, initially $\delta=O(n^{-c})$. Indeed conditioning each child on its next prefix gives tail density error at most $2\delta/(1-\delta)$. XOR two independent tails: the convolution of their mean-zero density errors has sup norm at most $(2\delta/(1-\delta))^2\le\delta$ for sufficiently small $\delta$. Disjoint pairing preserves independence. This reasoning requires deferred reading for selection: the pairing rule must ignore as-yet-untested bits and all signs. It also works for nonidentical child laws. Each possible key has expected occupancy at least $(1-\delta)N_i/2^b$ in each input list, with $N_i/2^b\ge n^2$. Chernoff and a union bound over keys, lists and levels ensure enough disjoint pairs except with probability $o(n^{-3})$.
+
+At the root there are two lists of size $N=4n^2 2^b$ and $d_0=d-(D-1)b$ remaining bits. Their space has size $V_0=2^{d_0}$. We have $3b/2\le d_0\le2b$ for sufficiently large $n$ in the stated range, also for the unsigned choice up to integer rounding at the lower end. With failure $O(N/V_0)=o(n^{-3})$, the first list contains at least $N/2$ distinct keys, by bounding its expected number of equal pairs by $O(N^2/V_0)$. Keep one representative of each. Scan the independent keys of the second list. Until $N/4$ matches have been made, at least $N/4$ distinct first-list keys stay available, so the conditional probability of a fresh match is at least $(1-\delta)N/(4V_0)$. Comparison to a binomial process (or fresh independent uniforms for each step) gives $\Omega(N^2/V_0)$ disjoint root matches except with probability $\exp[-\Omega(N^2/V_0)]$. Each is a verified exact target with one row from each of the $rs$ disjoint original tables.
+
+For every match the observed root sign, multiplied by $(-1)^{x\cdot g}$ for the analysis, has conditional mean at least $(\theta/4)^t$. This holds given the fixed raw host and all simulated coefficients: the leaf choices are independent conditional on their respective coefficients, and the entire matching rule is label blind. Disjoint root matches therefore have independent signs under this conditioning even if separate simulations used some of the same fixed raw rows. Their number is $\Omega(n^4 2^{(D+1)b-d})$, so Hoeffding gives failure $o(n^{-3})$ for the majority. Repeat for all $n-1$ anchor pairs, comparing full residuals to choose orientation for odd $k$. Sorting and lookup, recording addresses, arithmetic and all repeated targets contribute only polynomial factors. At the unsigned root $2b-d_0\ge0$, already giving a match with high probability.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{th:trade}]
+Write $l=\log n$ and $l_2=\log l$. Allocate $rs$ independent tables of $L=\lfloor M/(rs)\rfloor$ rows as before. Choose a uniform ordered basis of the dual of $G$, independently of the data, by sampling full-rank bases; polynomially many rejection attempts suffice with exponentially small failure probability. In this basis take successive disjoint blocks of $b$ coordinates at levels $j=1,\ldots,D-1$, leaving $d_0=d-(D-1)b=(7/4)b+O(D)$ bits for the root. Write $P$ for the span of the first $(D-1)b$ dual basis elements. Characters on $G$ are physical frequencies modulo the all-ones word, with weight given by their shorter representative. Let $U=\lceil 64(1+\varepsilon)n/l\rceil$. Except with probability $o(1)$, $P$ has no nonzero character of weight at most $2U$. Indeed there are $2^{O(U\log(n/U))}=2^{o(b)}$ such characters and each belongs to $P$ with probability at most $2^{-d_0}$. Fix such a basis. Every coset of $P$ contains at most one character of weight less than $U$. For the others Lemma~\ref{lem:mix} gives $|b_w|\le L^{-1}$ for large $n$.
+
+Consider a fixed half-tree with $q=r/2$ independent simulated entries, one per group, on the fixed host. Define the following joint vector before conditioning on any matches. For each level $j<D$ read its $b$ bits on the sum of each aligned subtree of $2^{j-1}$ leaves within the half. At the half root read the remaining $d_0$ bits on its whole sum. These slots are linearly independent as functionals on $G^q$: different blocks use different basis elements and equal-level subtrees have disjoint supports. A character of this joint vector has a leaf frequency $v_i$ at each leaf, equal to the sum of its chosen block frequencies along the leaf's path. All $v_i$ have the same final-block component and hence lie in a common coset of $P$. The tuple $(v_i)$ uniquely specifies the character by projection onto the basis blocks.
+
+We prove that both the unsigned history mass and its noise-signed mass, normalized by the product of its $qs$ empirical table means in the signed case, have relative pointwise error $O(n^{-c})$ from uniform. Condition on typical noise signs as in Lemma~\ref{lem:sparse-amplifier}; the Fourier coefficient for a tuple is a product across independent table designs. At a high leaf (weight $\ge U$) its expected absolute contribution is at most $(2/(a\sqrt L))^s$, $a=\theta/2$. At a low leaf use $[b_w^2+(1-b_w^2)/(La^2)]^{s/2}\le1$ for large $n$. There are three cases.
+\begin{itemize}
+\item If every leaf is high, there are at most $2^{2qb+d_0}\le2^{4qb}$ characters. Since $s\log_2 L\ge(C\varepsilon-o(1))b$, their total expectation is exponentially small in $qb$.
+\item If there are $1\le h<q$ high leaves, all the other frequencies are the same low character $z$. Choose $z$ in $2^{o(b)}$ ways and choose the high locations in $\binom qh$ ways. The root component is fixed. At level $j$ any subtree containing a low leaf has its slot determined by projecting $z$; at most $\lfloor h/2^{j-1}\rfloor$ other slots are free. Thus for fixed locations and $z$ there are at most $2^{2bh}$ possibilities. Summing the high-leaf bounds gives $2^{-\Omega(b)}$.
+\item If every leaf is low, all equal the same $z$. The zero character is the normalization. For the others the preceding Fourier bound now has power $qs/2$. Since $q/(D+3/4)>1/2$ and by our choice of $C$, we have $qs\log_2 L>(2+\delta)n$ and $qsk/n>(1/2+\delta)\ln n$ for a fixed $\delta>0$. The frequency split in the proof of Lemma~\ref{lem:sparse-amplifier}, now with $qs$ steps, bounds their total by $O(n^{-c_0})$.
+\end{itemize}
+Markov and Fourier inversion prove the asserted pointwise estimates for both halves on a typical original host and basis. The argument uses independence of the raw table designs before fixing the host; subsequent independent simulations reuse those fixed tables. A known translation to fold the target into one list only permutes history values.
+
+Run the disjoint matching algorithm of Theorem~\ref{th:sparse-tree} by exposing only scheduled blocks. A fresh partial subtree's own history is a marginal of the unsigned half history, so every next block conditioned on its earlier slots is pointwise $1+O(n^{-c})$ times uniform. After matching, the conditional law of each survivor is the law of the corresponding fresh tuple conditioned on its recorded slots. This follows by induction: the two children were independent and the choice of which to pair is already determined by their revealed slots and generation indices. Disjoint surviving subtrees remain independent given the global transcript. The same induction with signs kept hidden shows that, after revealing complete half histories, the corrected sign in a surviving half has mean at least $(\theta/4)^{qs}$ up to a harmless fixed factor (and at least that bound for sufficiently large $n$ by $m_i\ge\theta/2$). Indeed divide the signed point mass by its unsigned mass. No estimate for a single leaf given its entire $d$-bit coefficient is used. One must not select, break ties or discard entries using unrevealed bits, chosen raw addresses or labels.
+
+The prefix occupancy bounds and the final disjoint-key matching proof now apply with $d_0=(7/4)b+O(D)$. There are $\Omega(n^4 2^{(D+1)b-d})$ disjoint root votes with high probability, each of mean magnitude at least $(\theta/4)^t$ conditional on the transcript. Here $(D+1)b-d\ge b/4$. Choose $\tau$ so $4\log_2(4/\theta)t\le b/4$ for large $n$; this is possible since $rs/b\le C\tau+o(1)$. Majority and orientation recovery follow as before. Addresses may be read back to verify the resulting check after selection.
+
+For the length cap take the largest dyadic $r\le c\sqrt{l}\,l_2$ for a sufficiently small fixed $c=c_C>0$. Then $D=\tfrac12l_2+\log_2 l_2+O_C(1)$ and $t\le W$. For the last bound use the largest dyadic $r\le\tau l$. This gives $D=l_2+O_{\varepsilon,\eta}(1)$ and $t=O(n/l_2)$. Polynomial factors in runtime can be absorbed by bounded denominator slack.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:uniform}]
+Use $s$ from Lemma~\ref{lem:sparse-amplifier}, $r$ from Section~\ref{sec:pair}, and $L=\lfloor M/(rs)\rfloor$. Partition the rows into $rs$ tables as in that lemma. Choose the dual of the quotient as a random codimension-$Q$ frequency subspace as in Theorem~\ref{th:trade}. For $U=\lceil64(1+\varepsilon)n/l\rceil$ take $Q$ to be the least integer at least $4U\log_2(en/U)$ congruent to $d$ modulo $r$, for large $n$. The union bound over frequencies of physical weight $\le U$ gives absence of any nonzero such frequency from the quotient dual with probability $1-o(1)$. At every surviving frequency $|b_w|\le L^{-1}$. On a group of $s$ tables the expected absolute unsigned coefficient is at most $[(1+O(L^{-1}))/L]^{s/2}$, from the table second moment. The sum over nontrivial quotient frequencies is at most $2^{d'}L^{-s/2}\exp(O(s/L))=2^{-\Omega(n)}$ in expectation because $s\log_2 L>(2+\delta)n$. Markov and a union bound over the groups show that, on the same typical fixed host as Lemma~\ref{lem:sparse-amplifier}, each projected key has density $1\pm 2^{-\Omega(n)}$ relative to uniform. Generate fresh independent choices whenever a simulated entry is required. Conditional on the host the total variation error for the $rN$-entry product is at most $rN2^{-\Omega(n)}=2^{-\Omega(n)}$. Shifting one list by the projected pair target preserves this estimate.
+
+Give these projected keys only to the finder. Verify any returned address. On a projected hit, the chance its raw sum equals the desired $g$ is at least $(1-o(1))2^{-Q}$: given the complete projected lists, full entries are still independent across slots, and each entry's law inside its fiber has density $1+O(n^{-c})$ relative to uniform by Lemma~\ref{lem:sparse-amplifier}. Conditioning also on the other chosen entries suffices to check the last one. In this way a verified \emph{original} $rs$-row check is obtained with probability at least $(p-2^{-\Omega(n)})(1-o(1))2^{-Q}$ in one trial, independently of the labels used for voting. Its cost includes forming the lists, at most $rN\poly(n)$, plus $T$.
+
+Give an exact raw hit the product of its original label signs and otherwise vote zero. Given all full simulated coefficients and a verified choice, the corrected vote has mean at least $(\theta/4)^{rs}$, by the conditional sign conclusion of Lemma~\ref{lem:sparse-amplifier} and independent sampling across groups. Thus its unconditional mean on the fixed host has sign $(-1)^{x\cdot g}$ and magnitude at least $(p-2^{-\Omega(n)})(1-o(1))2^{-Q}(\theta/4)^{rs}$. Repeated trials use fresh simulation and finder coins on the same observations. Hoeffding and a union bound recover all anchor parities, and the odd-weight orientation is chosen on the original labels. The reciprocal squared mean, the cost to generate all keys, and $T$ all fit the displayed target under the hypothesis.
+\end{proof}
+
+\subsection{From a challenge test to a verified XOR address}\label{sec:proof-test}
+Write $U$ for the uniform law on the $r$ lists, $P$ for the law obtained by planting a uniform address $b$ and conditioning its entries to sum to zero. If $X$ counts verified addresses, the density of $P$ with respect to $U$ is $X$, since $\E_U X=1$. Given the host, the planted address is uniform among the hits.
+
+Let a test have challenge gap $\gamma$. Run it on the last $r-1$ lists with the entry at a uniform first-list position as the challenge. Under $P$ that entry is marked with probability $1/N$. In all other cases it is independent uniform given the other lists. The resulting host classifier $D$ has gap $\beta=\gamma/N$ between $P$ and $U$.
+
+View a host as a $d'$-by-$rN$ binary matrix $H$, and $b$ as its one-per-list indicator vector. For $v\in\F^{rN}$ put $f_H(v)=\E_a D(H+av^\top)$, with uniform $a\in\F^{d'}$ and independent test coins. For a planted $b$, if $v\cdot b=0$, this rank-one shift preserves the conditional host law. If $v\cdot b=1$, it produces a uniform host: the inverse uses $a=(H+av^\top)b$. Thus
+\[
+ \left|\E_{b,H\mid b}\E_v f_H(v)(-1)^{v\cdot b}\right|=\beta/2 .
+\]
+At least an $\Omega(\beta)$ fraction of planted pairs have Fourier coefficient of magnitude $\ge\beta/4$. Goldreich--Levin Fourier list decoding \cite{gl} on $f_H$ finds all such coefficients with constant success probability in $\poly(rN,1/\beta)$ randomized oracle calls, given a constant-factor lower bound on $\beta$. Bounded mean queries can be estimated by fresh independent samples to inverse-polynomial precision. Verify the returned selectors. The probability of finding a hit under $P$ is $\Omega(\beta)$. Cauchy--Schwarz applied to the change of measure $X$, with $\E_U X^2<2$, gives verified success $\Omega(\beta^2)$ under $U$.
+
+Conversely, embed a challenge at a uniform hidden position $J$ of a fresh first list and fill its other positions independently. Accept when a verified finder returns a solution using $J$. If the challenge is uniform the acceptance probability is $p/N$, where $p$ is the finder's success under $U$. For a sum challenge the host has law $P$. The probability that the finder returns the precise marked address is $p$: conditional on a host with $X>0$ hits this event has probability equal to the finder's success on that host divided by $X$, which cancels the density factor. Thus the acceptance gap is at least $(1-1/N)p$.
+
+\section{Formal verification, finite checks and conclusions}
+\paragraph{Lean formalization.}
+Lean~4.36.0 verifies both inequalities in Lemma~\ref{lem:mix} for uniform exact-weight rows, with the stated constants. For Theorem~\ref{th:constant}, the development verifies the weight-two character average, the logarithmic constant under its leading-scale hypothesis, and the finite counting bound in the lemma on simultaneous coverage. The uniform overlap estimates and the asymptotic existence argument are proved in Section~\ref{sec:proof-pair}. For Corollary~\ref{cor:pure-scales}, Lean checks the real block-width inequality used at the explicit $\varepsilon/2$ cutoff. For Proposition~\ref{prop:uniform}, it verifies the two finite moments of the number of hits and the resulting existence probability. The running times and the complete decoding reductions are established by the mathematical proofs in this paper. The \href{https://github.com/Esion-lin/lpn-lean/tree/b3c20e19b4211378151b056ea214bccf89139ff2}{proof repository at revision \texttt{b3c20e19b}} maps the numbered statements to individual Lean declarations. Running \texttt{./verify.sh} checks the proofs and audits their axiom dependencies.
+
+\paragraph{Finite checks.}
+We checked the algebra in Algorithm~1 by enumerating all $512$ binary $3\times3$ matrices and all eight label vectors for each matrix. For all $4{,}096$ inputs the coefficients from the incidence expansion modulo $16$ agreed with direct counting over the eight messages. This includes zero rows, free variables, ties and rank-deficient maps. The computation uses direct sums to validate the encoded polynomial; it does not benchmark D.1.
+
+\begin{table}[ht]
+\centering\small
+\caption{Decoding checks at $\eta=0.10$. Success means the actual message for odd $k$ and the complement class for even $k$.}
+\renewcommand{\arraystretch}{1.23}
+\begin{tabularx}{\linewidth}{@{}l l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+Decoder & $n$, row weight & Outcome & What was verified\\
+\midrule
+Anchored blocks & $24$, $k=3,4$ & $6/6$ at each $k$ & From $30{,}000$ rows, each 10-coordinate block used five disjoint 70-row ML batches.\\
+Signed pair counts & $20$, $k=4,5$ & $19/19$ relative bits at each $k$ & Exact half-list sums on 17 replicas; respectively $302/323$ and $281/323$ single-replica votes had the correct sign.\\
+Disjoint list matching & $16$, $k=4,5$ & $3/3$ at each $k$ & Four-leaf tests checked every reported XOR against the original rows and aggregated the observed signs.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+The block, signed-count, and list-matching tests respectively use seeds 753119, 704621, and 274099. The last test used two tables of 64 original rows per leaf and 4,096 simulated entries per leaf. It verified 16,486 checks at $k=4$ and 17,108 at $k=5$. For the two block experiments, the least number of retained rows in any tested block was $1{,}688$ and $569$, respectively; each required $350$. The signed-count experiment uses eight tables of ten entries in every replica. These small cases test index reconstruction, majority votes and orientation. The asymptotic bounds follow from the proofs.
+
+\paragraph{The unconditional vs.\ post-ETH boundary.}
+Taken together, our results draw a sharp map for constant-noise sparse LPN around logarithmic row weight. Unconditionally and in polynomial space, coordinate-block decoding already achieves $2^{o(W)}$ for $k=\lceil(\log n)^s\rceil$ ($1/2<s<1$), $2^{O(W)}$ up to $k\le(2\varepsilon-\delta)\log n/\log\log n$, and $2^{o(n)}$ throughout $1\ll k=o(\log n)$ with $n^{1+\varepsilon}$ samples, improving on the regimes guaranteed by the reported $n^{O(\ell)}$ upper bound of SoS/SDP decoders as $k$ approaches $\log n$; beyond the support-restriction wall at $k=\lceil(\log n)^2\rceil$, pair checks achieve $2^{n/(\log\log n-O(1))}$ on a single reused sparse reservoir and reduce $2^{O(W)}$ recovery to critical-density average-case $r$-XOR (Proposition~\ref{prop:uniform}). Assuming Theorem~D.1, global exact profiles push linear-sample subexponential decoding all the way to $E/n=2^{o(\sqrt{\log n})}$ and lift the polynomial-sample $2^{O(W)}$ boundary to $k\le c_\varepsilon\log n/\log\log\log n$, leaving $k=\lceil(\log n)^2\rceil$ at $2^{O(W\log\log n)}$ with linear samples or $2^{O(W)}$ with quasipolynomial samples. Eliminating the remaining $\log\log n$ factor at $k=\lceil(\log n)^2\rceil$ with linear or polynomial samples---either by bypassing incidence indexing in Boolean tensor contraction or by solving critical-density $r$-XOR---is the central open problem.
+
+\clearpage
+\begin{thebibliography}{99}
+\bibitem{bhlm} A. Basu, J.-T. Hsieh, A. D. Lin and P. Manohar. Solving Random Planted CSPs Below the $n^{k/2}$ Threshold. \emph{ICALP 2026}, LIPIcs 374, Article~23, pp.~23:1--23:22. \href{https://doi.org/10.4230/LIPIcs.ICALP.2026.23}{Proceedings}.
+\bibitem{capacity} A. Makhdoumi Kakhaki, H. Karkeh Abadi, P. Pad, H. Saeedi, F. Marvasti and K. Alishahi. \emph{Capacity Achieving Linear Codes with Random Binary Sparse Generating Matrices}. Preprint, 2011. \href{https://arxiv.org/abs/1102.4099}{arXiv:1102.4099}.
+\bibitem{chen} X. Chen, W. Shu and Z. Zhou. Algorithms for Sparse LPN and LSPN Against Low-noise. \emph{COLT 2025}, PMLR 291. \href{https://proceedings.mlr.press/v291/chen25f.html}{Proceedings}.
+\bibitem{dkk} I. Dinur, N. Keller and O. Klein. Fine-grained cryptanalysis: tight conditional bounds for dense $k$-SUM and $k$-XOR. \emph{FOCS 2021}. \href{https://arxiv.org/abs/2111.00486}{Full version}.
+\bibitem{gl} O. Goldreich and L. A. Levin. A Hard-Core Predicate for All One-Way Functions. \emph{STOC 1989}, pp.~25--32. \href{https://doi.org/10.1145/73007.73010}{Proceedings}.
+\bibitem{janson-suen} S. Janson. New versions of Suen's correlation inequality. \emph{Random Structures and Algorithms} 13, 467--483 (1998). \href{https://www2.math.uu.se/~svantejs/papers/sj121.pdf}{Author's paper}.
+\bibitem{lyu} V. Lyubashevsky. The Parity Problem in the Presence of Noise, Decoding Random Linear Codes, and the Subset Sum Problem. \emph{APPROX--RANDOM 2005}, pp.~378--389. \href{https://cseweb.ucsd.edu/~vlyubash/papers/parityproblem.pdf}{Author-hosted paper}.
+\bibitem{ms} L. Minder and A. Sinclair. The Extended $k$-tree Algorithm. \emph{Journal of Cryptology} 25 (2012), 349--382. \href{https://doi.org/10.1007/s00145-011-9097-y}{Article}.
+\bibitem{nestoridi} E. Nestoridi. A non-local random walk on the hypercube. \emph{Advances in Applied Probability} 49(4), 1288--1299 (2017). \href{https://doi.org/10.1017/apr.2017.42}{Article}.
+\bibitem{oai} OpenAI. \emph{The Exponential Time Hypothesis is False}. Preprint, October 2026. October 25 version. \href{https://github.com/openai/math/blob/main/preprints/The-Exponential-Time-Hypothesis-is-False-October-25-2026/build/quantitative-reduction.tex}{Lemma D.2 and its reduction}. \href{https://github.com/openai/math/blob/main/preprints/The-Exponential-Time-Hypothesis-is-False-October-25-2026/build/quantitative-contraction.tex}{Proof of Theorem D.1}.
+\bibitem{ss} R. Schroeppel and A. Shamir. A $T=O(2^{n/2})$, $S=O(2^{n/4})$ Algorithm for Certain NP-Complete Problems. \emph{SIAM Journal on Computing} 10 (1981), 456--464. \href{https://doi.org/10.1137/0210033}{Article}.
+\bibitem{ss-flips} M. Sipser and D. A. Spielman. Expander codes. \emph{IEEE Transactions on Information Theory} 42(6), 1710--1722 (1996). \href{https://cs-www.cs.yale.edu/homes/spielman/PAPERS/expandersIT.pdf}{Author-hosted paper}.
+\bibitem{wagner-gbp} D. Wagner. A generalized birthday problem. \emph{CRYPTO 2002}, 288--304. \href{https://people.eecs.berkeley.edu/~daw/papers/genbday.html}{Author's page}.
+\bibitem{weighted} D. Bhattacharjee. \emph{Subexponential Weighted Counting and Exact Optimisation}. Preprint, 2026. \href{https://doi.org/10.5281/zenodo.23718560}{Source and documentation}.
+\end{thebibliography}
+\end{document}
